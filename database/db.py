@@ -42,8 +42,38 @@ CREATE TABLE IF NOT EXISTS expenses (
     note TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT 'manual',
     is_bill INTEGER NOT NULL DEFAULT 0,
-    bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL
+    bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
+    tags TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS categories (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE,
+    color TEXT NOT NULL,
+    PRIMARY KEY (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS income (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    source TEXT NOT NULL,
+    date TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS income_by_date ON income (user_id, date);
+CREATE TABLE IF NOT EXISTS goals (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    target INTEGER NOT NULL CHECK (target > 0),
+    due TEXT
+);
+CREATE TABLE IF NOT EXISTS goal_moves (
+    id INTEGER PRIMARY KEY,
+    goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    date TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS moves_by_goal ON goal_moves (goal_id);
 CREATE INDEX IF NOT EXISTS expenses_by_date ON expenses (user_id, date);
 """
 
@@ -66,9 +96,10 @@ def close_db(_error=None):
 def init_db():
     db = get_db()
     db.executescript(SCHEMA)
-    # Databases made before Google sign-in existed don't have this column yet.
-    if "google_id" not in [column["name"] for column in db.execute("PRAGMA table_info(users)")]:
-        db.execute("ALTER TABLE users ADD COLUMN google_id TEXT")
+    # Add columns that older databases don't have yet.
+    for table, column, kind in (("users", "google_id", "TEXT"), ("expenses", "tags", "TEXT NOT NULL DEFAULT ''")):
+        if column not in [row["name"] for row in db.execute(f"PRAGMA table_info({table})")]:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google ON users (google_id)")
     db.commit()
 
@@ -91,6 +122,17 @@ def seed_db(email, password):
             "INSERT INTO bills (user_id, name, amount, due_day) VALUES (?, ?, ?, ?)",
             [(user_id, "Electricity", 149900, 20), (user_id, "Phone", 39900, 24), (user_id, "Streaming", 64900, 28)],
         )
+        db.executemany(
+            "INSERT INTO income (user_id, amount, source, date, note) VALUES (?, ?, ?, ?, ?)",
+            [(user_id, 5200000, "Salary", today.replace(day=1).isoformat(), "Monthly salary"),
+             (user_id, 5200000, "Salary", (today.replace(day=1) - timedelta(days=1)).replace(day=1).isoformat(), "Monthly salary"),
+             (user_id, 850000, "Freelance", (today - timedelta(days=20)).isoformat(), "Logo design")],
+        )
+        for name, target, due, saved in (("Goa trip", 4000000, today + timedelta(days=150), 1650000),
+                                         ("Emergency fund", 9000000, None, 2700000)):
+            goal = db.execute("INSERT INTO goals (user_id, name, target, due) VALUES (?, ?, ?, ?)",
+                              (user_id, name, target, due and due.isoformat())).lastrowid
+            db.execute("INSERT INTO goal_moves (goal_id, amount, date) VALUES (?, ?, ?)", (goal, saved, today.isoformat()))
         sample = [("Food", 32000, "Groceries"), ("Travel", 12000, "Cab"), ("Food", 18000, "Lunch"),
                   ("Shopping", 129900, "Shirt"), ("Food", 45000, "Dinner"), ("Health", 38000, "Pharmacy")]
         for days in range(44, 0, -1):

@@ -24,7 +24,7 @@
 
         <section class="tile tile-add">
             <h2><a href="{{ url_for('add_expense') }}">Add an expense</a></h2>
-            <div>{% for name, color in categories.items() %}<a href="{{ url_for('add_expense', category=name) }}" style="--c:{{ color }}">{{ ui.icon(name) }}{{ name }}</a>{% endfor %}</div>
+            <div>{% for name, color in (categories.items() | list)[:6] %}<a href="{{ url_for('add_expense', category=name) }}" style="--c:{{ color }}">{{ ui.icon(name) }}{{ name }}</a>{% endfor %}</div>
         </section>
 
         <a class="tile tile-chart" href="{{ url_for('charts') }}">
@@ -46,6 +46,19 @@
 
         <a class="tile tile-export" href="{{ url_for('export') }}"><h2>Download your data</h2><div class="mini-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Every expense in a CSV file</p></a>
 
+        <a class="tile tile-income" href="{{ url_for('income') }}">
+            <h2>Money in this month</h2><strong>{{ earned | rupees }}</strong>
+            {% set top = [earned, total, 1] | max %}
+            <div class="in-out" aria-hidden="true"><s style="width:{{ (earned / top * 100) | round(1) }}%"></s><s style="width:{{ (total / top * 100) | round(1) }}%"></s></div>
+            <p>{% if earned > total %}{{ (earned - total) | rupees }} more than you've spent{% elif earned %}{{ (total - earned) | rupees }} less than you've spent{% else %}Add your salary or other income{% endif %}</p>
+        </a>
+
+        <a class="tile tile-goals" href="{{ url_for('goals') }}">
+            <h2>Savings goals</h2>
+            {% if goals %}<ul>{% for goal in goals %}<li><i style="--p:{{ goal.percent }}">{{ goal.percent }}%</i><span>{{ goal.name }}</span></li>{% endfor %}</ul>
+            {% else %}<p>Save for a trip, a gadget or a rainy day</p>{% endif %}
+        </a>
+
         <a class="tile tile-budget" href="{{ url_for('limits') }}">
             <h2>Category limits</h2>
             {% if limits %}
@@ -56,7 +69,7 @@
 
     {% if recent %}
     <section class="panel">
-        <div class="panel-head"><h2>Latest expenses</h2><a class="text-link" href="{{ url_for('charts') }}">See all</a></div>
+        <div class="panel-head"><h2>Latest expenses</h2><a class="text-link" href="{{ url_for('transactions') }}">See all</a></div>
         <ul class="rows">{% for e in recent %}<li>{{ ui.badge(e.category, categories[e.category]) }}<div><b>{{ e.note or e.category }}</b><small>{{ e.category }} · {{ e.date | short_date }}</small></div><strong>{{ e.amount | rupees }}</strong></li>{% endfor %}</ul>
     </section>
     {% endif %}

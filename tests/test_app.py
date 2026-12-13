@@ -220,7 +220,8 @@ def test_guests_can_open_features_and_return_after_signing_in(client, slug):
 
 
 @pytest.mark.parametrize("url, slug", [("/budget/monthly", "safe-to-spend"), ("/expenses/add", "add-expense"),
-                                       ("/bills/add", "bills"), ("/budget", "budget"), ("/split", "split")])
+                                       ("/bills/add", "bills"), ("/budget", "budget"), ("/split", "split"), ("/income/add", "income"), ("/goals/add", "goals"),
+                                       ("/categories/add", "transactions")])
 def test_guests_must_sign_in_to_submit(client, url, slug):
     answer = post_only(client, url, amount="250", category="Food", monthly_budget="30000", name="Phone", due_day="5")
     assert answer.location == f"/login?feature={slug}"
@@ -271,12 +272,12 @@ def test_download_can_be_filtered(client):
     set_up(client, "30000", [(100, "2026-01-05"), (200, "2026-02-05")])
     post(client, "/expenses/add", amount="3", category="Travel")
     lines = client.get("/expenses.csv?from=2026-02-01&category=Food").data.decode().splitlines()
-    assert lines[1:] == ["2026-02-05,Food,2.00,"]
+    assert lines[1:] == ["2026-02-05,Food,2.00,,"]
     assert len(client.get("/expenses.csv").data.decode().splitlines()) == 4
 
 
 @pytest.mark.parametrize("url", ["/dashboard", "/safe-to-spend", "/can-i-afford-it?amount=50", "/pay", "/bills", "/split",
-                                 "/charts", "/budget", "/export", "/expenses/add?amount=99.5&category=Travel", "/profile"])
+                                 "/charts", "/budget", "/export", "/income", "/transactions", "/goals", "/expenses/add?amount=99.5&category=Travel", "/profile"])
 def test_pages_with_and_without_data(client, url):
     join(client)
     assert client.get(url).status_code == 200
@@ -453,3 +454,87 @@ def test_mail_is_encrypted_and_sent(monkeypatch):
     monkeypatch.setitem(app.config, "SMTP_PASSWORD", "pw")
     mailer.send(app, "asha@example.com", "Hello", "Body ₹")
     assert steps == [("mail.example", 587), "encrypted", ("me", "pw"), ("asha@example.com", "Body ₹")]
+
+
+# ---- Income, transactions and goals ----
+
+def test_income(client):
+    join(client)
+    post(client, "/income/add", amount="52000", source="Salary", note="=cmd")
+    for bad in ({"amount": "0"}, {"source": "Lottery"}, {"date": "2999-01-01"}):
+        post(client, "/income/add", **{"amount": "5", "source": "Gift", **bad})
+    assert [r["amount"] for r in rows("SELECT amount FROM income")] == [5200000]
+    post(client, "/expenses/add", amount="13000", category="Food")
+    page = client.get("/income").data.decode()
+    assert "kept ₹39,000" in page and "75%" in page
+    assert "Salary,52000.00,'=cmd" in client.get("/income.csv").data.decode()
+    post(client, "/income/1/delete")
+    assert rows("SELECT * FROM income") == []
+
+
+def test_monthly_totals_cross_the_year(client):
+    join(client)
+    with app.app_context(), get_db() as db:
+        db.executemany("INSERT INTO income (user_id, amount, source, date) VALUES (1, ?, 'Gift', ?)",
+                       [(100, "2025-11-30"), (200, "2025-12-31"), (300, "2026-01-01"), (9, "2025-10-31")])
+    with app.test_request_context():
+        site.g.user = {"id": 1}
+        assert site.monthly_totals("income", date(2026, 1, 31), 3) == [
+            {"label": "Nov", "total": 100}, {"label": "Dec", "total": 200}, {"label": "Jan", "total": 300}]
+
+
+def test_tags_and_repeat_warning(client):
+    join(client)
+    entry = dict(amount="250", category="Food", note="Lunch", tags="#Office, lunch  LUNCH")
+    assert b"exactly like it" not in post(client, "/expenses/add", **entry).data
+    assert b"exactly like it" in post(client, "/expenses/add", **entry).data
+    assert rows("SELECT DISTINCT tags FROM expenses") == [{"tags": "office lunch"}]
+    assert b'data-tag="office"' in client.get("/transactions").data
+
+
+def test_own_categories(client):
+    join(client)
+    for name in ("Petrol", "petrol", "food", "<b>", "", "x" * 21):
+        post(client, "/categories/add", name=name)
+    assert [r["name"] for r in rows("SELECT name FROM categories")] == ["Petrol"]
+    post(client, "/expenses/add", amount="500", category="Petrol")
+    post(client, "/budget", monthly_budget="9000", limit_Petrol="2000")
+    for url in ("/charts", "/transactions", "/dashboard", "/budget", "/export", "/pay", "/expenses/add"):
+        assert b"Petrol" in client.get(url).data or url == "/pay"
+    post(client, "/logout")
+    join(client, "other@example.com")
+    assert b"Petrol" not in client.get("/expenses/add").data
+    assert post(client, "/categories/delete", name="Petrol").status_code == 404
+    post(client, "/logout")
+    post(client, "/login", email="asha@example.com", password="long-password")
+    assert post(client, "/categories/delete", name="Food").status_code == 404
+    post(client, "/categories/delete", name="Petrol")
+    assert rows("SELECT category FROM expenses") == [{"category": "Other"}] and rows("SELECT * FROM limits") == []
+
+
+def test_goals(client, monkeypatch):
+    join(client)
+    today = date.today()
+    due = date(today.year + 1, today.month, 1)
+    post(client, "/goals/add", name="Trip", target="1000", due=due.isoformat())
+    for bad in ({"name": ""}, {"target": "0"}, {"due": "2020-01-01"}):
+        post(client, "/goals/add", **{"name": "Bad", "target": "10", **bad})
+    assert len(rows("SELECT * FROM goals")) == 1
+    months = 12 + (1 >= today.day)
+    assert f"Save ₹{-(-1000 // months)} a month" in client.get("/goals").data.decode()
+    post(client, "/goals/1/move", amount="400", direction="in")
+    assert b"only has" in post(client, "/goals/1/move", amount="401", direction="out").data
+    post(client, "/goals/1/move", amount="100", direction="out")
+    assert b"fully saved" in post(client, "/goals/1/move", amount="700", direction="in").data
+    assert rows("SELECT SUM(amount) AS s FROM goal_moves") == [{"s": 100000}]
+
+
+def test_income_and_goals_are_private(client):
+    join(client)
+    post(client, "/income/add", amount="5", source="Gift")
+    post(client, "/goals/add", name="Trip", target="1000")
+    post(client, "/logout")
+    join(client, "other@example.com")
+    for url in ("/income/1/delete", "/goals/1/move", "/goals/1/delete"):
+        assert post(client, url, amount="1", direction="in").status_code == 404
+    assert b'class="goal' not in client.get("/goals").data.replace(b'class="goal-grid', b"")

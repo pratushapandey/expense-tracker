@@ -1,0 +1,60 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Income — Cashlume{% endblock %}
+
+{% set now = months[-1] %}
+{% set kept = now.earned - now.spent %}
+{% set top = [now.earned, now.spent, 1] | max %}
+{% set peak = [months | map(attribute='earned') | max, months | map(attribute='spent') | max, 1] | max %}
+
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage">
+        <div class="flow">
+            <h1>{% if not now.earned %}What came in this month?{% elif kept >= 0 %}You've kept {{ kept | rupees }} so far{% else %}{{ -kept | rupees }} more went out than came in{% endif %}</h1>
+            {% if now.earned and kept >= 0 %}<p>That's {{ (kept / now.earned * 100) | round | int }}% of this month's income.</p>{% endif %}
+            <div class="flow-bars">
+                <p><span>Money in</span><b>{{ now.earned | rupees }}</b></p><u><s class="is-in" style="width:{{ (now.earned / top * 100) | round(1) }}%"></s></u>
+                <p><span>Money out</span><b>{{ now.spent | rupees }}</b></p><u><s class="is-out" style="width:{{ (now.spent / top * 100) | round(1) }}%"></s></u>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('add_income') }}" id="income-form" class="ticket" data-needs-login="income">
+            {{ csrf_field() }}
+            <h2>Add income</h2>
+            <label class="giant"><span class="sr-only">Amount in rupees</span><input name="amount" inputmode="decimal" placeholder="25,000" autocomplete="off" required></label>
+            <fieldset class="picks"><legend>From</legend>
+                {% for source in sources %}<label><input type="radio" name="source" value="{{ source }}"{% if loop.first %} checked{% endif %}><span>{{ source }}</span></label>{% endfor %}
+            </fieldset>
+            <div class="pair">
+                <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off"></label>
+                <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
+            </div>
+            <button class="button button-big">Add income</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head"><h2>Last six months</h2><p class="key"><span class="key-in">In</span><span class="key-out">Out</span></p></div>
+        <div class="month-pairs">
+            {% for month in months %}
+            <div tabindex="0" role="img" aria-label="{{ month.label }}: {{ month.earned | rupees }} in, {{ month.spent | rupees }} out">
+                <span><i class="is-in" style="--h:{{ (month.earned / peak * 100) | round(1) }}%"></i><i class="is-out" style="--h:{{ (month.spent / peak * 100) | round(1) }}%"></i></span>
+                <b>{{ month.label }}</b><em>In {{ month.earned | rupees }}<br>Out {{ month.spent | rupees }}</em>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if recent %}
+    <section class="panel">
+        <div class="panel-head"><h2>Latest income</h2><a class="text-link" href="{{ url_for('transactions') }}">See all</a></div>
+        <ul class="rows">
+            {% for row in recent %}
+            <li><div><b>{{ row.note or row.source }}</b><small>{{ row.source }} · {{ row.date | short_date }}</small></div><strong class="is-plus">+{{ row.amount | rupees }}</strong>
+                <div class="row-actions"><form method="POST" action="{{ url_for('delete_income', id=row.id) }}" data-confirm="Delete this income entry?">{{ csrf_field() }}<button>Delete</button></form></div></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

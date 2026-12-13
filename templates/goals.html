@@ -1,0 +1,61 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Savings goals — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page">
+    <header class="page-head">
+        <h1>{% if goals %}{{ goals | sum(attribute='saved') | rupees }} saved so far{% else %}What are you saving for?{% endif %}</h1>
+        <p>Keep track of money you've put aside. It stays in your own bank, and isn't taken out of your monthly budget.</p>
+    </header>
+
+    {% if goals %}
+    <section class="jars" aria-label="Your goals">
+        {% for goal in goals %}
+        <article class="goal{{ ' is-full' if not goal.left }}">
+            <div class="goal-jar" style="--p:{{ goal.percent }}%" aria-hidden="true"><i></i><b>{{ goal.percent }}%</b></div>
+            <div class="goal-body">
+                <h2>{{ goal.name }}</h2>
+                <strong>{{ goal.saved | rupees }}</strong><span> of {{ goal.target | rupees }}</span>
+                <p>{% if not goal.left %}✓ Fully saved{% elif goal.late %}⚠ The date has passed. {{ goal.left | rupees }} to go{% elif goal.monthly %}Save {{ goal.monthly | rupees }} a month to get there by {{ goal.due | short_date }}{% else %}{{ goal.left | rupees }} to go{% endif %}</p>
+                <form method="POST" action="{{ url_for('move_goal_money', id=goal.id) }}" class="one-line">
+                    {{ csrf_field() }}
+                    <label class="money"><span class="sr-only">Amount for {{ goal.name }}</span><input name="amount" inputmode="decimal" placeholder="500" autocomplete="off" required></label>
+                    <button class="button" name="direction" value="in">Add</button>
+                    <button class="button button-light" name="direction" value="out">Take out</button>
+                </form>
+                <form method="POST" action="{{ url_for('delete_goal', id=goal.id) }}" data-confirm="Remove this goal and its history?">{{ csrf_field() }}<button class="goal-remove" aria-label="Remove {{ goal.name }}">Remove</button></form>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <div class="goal-grid">
+        <form method="POST" action="{{ url_for('add_goal') }}" id="goal-form" class="ticket" data-needs-login="goals">
+            {{ csrf_field() }}
+            <h2>New goal</h2>
+            <div class="quick quick-left" role="group" aria-label="Ideas">{% for idea in ('Trip', 'Phone', 'Bike', 'Wedding', 'Home') %}<button type="button" data-idea="{{ idea }}">{{ idea }}</button>{% endfor %}</div>
+            <label class="field">Name<input name="name" maxlength="40" placeholder="Goa trip" autocomplete="off" required></label>
+            <div class="pair">
+                <label class="field">Target<span class="money"><input name="target" inputmode="decimal" placeholder="40,000" autocomplete="off" required></span></label>
+                <label class="field">By (optional)<input type="date" name="due" min="{{ today }}"></label>
+            </div>
+            <p class="ticket-note" id="goal-note" role="status"></p>
+            <button class="button button-big">Start saving</button>
+        </form>
+
+        <section class="stage stage-ink emergency">
+            <h2>How big should your emergency fund be?</h2>
+            <label class="field">What you need each month<span class="money"><input id="need" inputmode="decimal" autocomplete="off" value="{{ ui.plain(typical) if typical else '20000' }}"></span></label>
+            {% if typical %}<p class="hint">Based on your average over recent months.</p>{% endif %}
+            <label for="cover">Enough for <b id="cover-text"></b></label>
+            <input class="slider" type="range" id="cover" min="1" max="12" value="3">
+            <output id="fund" for="need cover"></output>
+            <p class="hint">Three to six months is a common rule of thumb.</p>
+            <button type="button" class="button button-amber" id="use-fund">Make this a goal</button>
+        </section>
+    </div>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/goals.js') }}"></script>{% endblock %}

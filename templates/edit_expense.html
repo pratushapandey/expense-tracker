@@ -14,8 +14,9 @@
             <label class="field">Note (optional)<input name="note" maxlength="80" value="{{ request.form.get('note', expense.note) }}"></label>
             <label class="field">Date<input type="date" name="date" value="{{ request.form.get('date', expense.date) }}" max="{{ today }}" required></label>
         </div>
+        <label class="field">Tags (optional)<input name="tags" maxlength="120" autocomplete="off" placeholder="office, refundable" value="{{ request.form.get('tags', expense.tags) }}"></label>
         <button class="button">Save changes</button>
-        <a class="text-link" href="{{ url_for('charts') }}">Cancel</a>
+        <a class="text-link" href="{{ url_for('transactions') }}">Cancel</a>
     </form>
 </div>
 {% endblock %}

@@ -1,0 +1,67 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}All transactions — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page">
+    <header class="finder">
+        <h1>Find any rupee</h1>
+        <label><span class="sr-only">Search transactions</span><input type="search" id="find" placeholder="Search notes, categories, tags or amounts" autocomplete="off"></label>
+        <div class="finder-row">
+            <div class="ranges" role="group" aria-label="Type">
+                <button type="button" data-kind="" aria-pressed="true">Everything</button>
+                <button type="button" data-kind="out" aria-pressed="false">Money out</button>
+                <button type="button" data-kind="in" aria-pressed="false">Money in</button>
+            </div>
+            <label>From <input type="date" id="find-from"></label>
+            <label>To <input type="date" id="find-to"></label>
+            <label>At least <span class="money"><input id="find-min" inputmode="decimal" placeholder="0" autocomplete="off"></span></label>
+        </div>
+        {% if tags %}<div class="quick quick-left" role="group" aria-label="Tags">{% for tag in tags %}<button type="button" data-tag="{{ tag }}" aria-pressed="false">#{{ tag }}</button>{% endfor %}</div>{% endif %}
+    </header>
+    {% if not user %}<p class="sample">Sample data, so you can try the search.</p>{% endif %}
+
+    <p class="found" role="status"><b id="found-count"></b> <span id="found-out"></span> <span id="found-in"></span></p>
+
+    <section class="panel" id="found">
+        {% for month, entries in rows | groupby('month') | reverse %}
+        <div class="month-group"><h2>{{ entries[0].month_name }}</h2>
+        <ul class="rows">
+            {% for row in entries | reverse %}
+            <li data-kind="{{ row.kind }}" data-date="{{ row.date }}" data-amount="{{ row.amount }}" data-tags="{{ row.tags }}">
+                {% if row.kind == 'out' %}{{ ui.badge(row.category, categories.get(row.category, '#7a7391')) }}{% else %}<i class="badge badge-in" aria-hidden="true">+</i>{% endif %}
+                <div><b>{{ row.note or row.category }}</b><small>{{ row.category }} · {{ row.date | short_date }}{% for tag in row.tags.split() %} <mark>#{{ tag }}</mark>{% endfor %}</small></div>
+                <strong{% if row.kind == 'in' %} class="is-plus"{% endif %}>{{ '+' if row.kind == 'in' }}{{ row.amount | rupees }}</strong>
+                {% if row.id %}
+                <div class="row-actions">
+                    {% if row.kind == 'out' %}
+                    {% if not row.is_bill and row.amount >= 200 %}<a href="{{ url_for('split', expense_id=row.id) }}">Split</a>{% endif %}
+                    <a href="{{ url_for('edit_expense', id=row.id) }}">Edit</a>
+                    <form method="POST" action="{{ url_for('delete_expense', id=row.id) }}" data-confirm="Delete this expense?">{{ csrf_field() }}<button>Delete</button></form>
+                    {% else %}
+                    <form method="POST" action="{{ url_for('delete_income', id=row.id) }}" data-confirm="Delete this income entry?">{{ csrf_field() }}<input type="hidden" name="back" value="transactions"><button>Delete</button></form>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul></div>
+        {% endfor %}
+        <p class="found-none" id="found-none" hidden>{% if rows %}Nothing matches. Try fewer filters.{% else %}Nothing here yet. <a class="text-link" href="{{ url_for('add_expense') }}">Add your first expense</a>.{% endif %}</p>
+    </section>
+
+    <section class="stage stage-lilac own-categories">
+        <div><h2>Your own categories</h2><p>Pets, petrol, gym: name it, and it appears everywhere you pick a category.</p></div>
+        <div>
+            <form method="POST" action="{{ url_for('add_category') }}" id="category-form" class="one-line" data-needs-login="transactions">
+                {{ csrf_field() }}
+                <label class="field"><span class="sr-only">Category name</span><input name="name" maxlength="20" placeholder="Petrol" autocomplete="off" required></label>
+                <button class="button">Add category</button>
+            </form>
+            {% if own %}<ul class="own-list">{% for name in own %}<li style="--c:{{ categories[name] }}">{{ name }}
+                <form method="POST" action="{{ url_for('delete_category') }}" data-confirm="Remove {{ name }}? Its expenses will move to Other.">{{ csrf_field() }}<input type="hidden" name="name" value="{{ name }}"><button aria-label="Remove {{ name }}">×</button></form></li>{% endfor %}</ul>{% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/transactions.js') }}"></script>{% endblock %}

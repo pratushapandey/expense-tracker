@@ -32,17 +32,23 @@ CATEGORIES = {
     "Health": "#d6498f",
     "Other": "#7a7391",
 }
+# Colours handed to categories that people add themselves.
+MORE_COLORS = ["#0f8b8d", "#b07d00", "#8c5a3c", "#c0392b", "#4b6cb7", "#6b8e23"]
+INCOME_SOURCES = ["Salary", "Freelance", "Business", "Interest", "Gift", "Refund", "Other"]
 # The navbar's Features menu. "page" is the function that shows the feature.
 FEATURES = {
     "safe-to-spend": {"name": "Safe to spend today", "about": "One number to check each morning", "page": "safe_to_spend"},
     "can-i-afford-it": {"name": "Can I afford it?", "about": "Check a price before you buy", "page": "afford"},
     "pay": {"name": "Pay with UPI", "about": "Scan, pay or get paid, and log it", "page": "pay"},
     "add-expense": {"name": "Add an expense", "about": "Log cash, card or anything else", "page": "add_expense"},
+    "income": {"name": "Income", "about": "Money in against money out", "page": "income"},
+    "transactions": {"name": "All transactions", "about": "Search, tag and tidy up", "page": "transactions"},
+    "goals": {"name": "Savings goals", "about": "Trips, gadgets and an emergency fund", "page": "goals"},
     "bills": {"name": "Bills", "about": "See what's due and set it aside", "page": "bills"},
     "split": {"name": "Split with friends", "about": "A UPI code for each person's share", "page": "split"},
     "charts": {"name": "Spending charts", "about": "See where it went, for any dates", "page": "charts"},
     "budget": {"name": "Budget and limits", "about": "Cap the month or a single category", "page": "limits"},
-    "export": {"name": "Download your data", "about": "Every expense in a CSV file", "page": "export"},
+    "export": {"name": "Download your data", "about": "Expenses and income as CSV files", "page": "export"},
 }
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
 
@@ -154,7 +160,7 @@ def template_helpers():
         "user": g.get("user"),
         "year": date.today().year,
         "google_nonce": google_nonce,
-        "categories": CATEGORIES,
+        "categories": categories(),
         "features": FEATURES,
         "csrf_token": csrf_token,
         "csrf_field": lambda: Markup('<input type="hidden" name="csrf_token" value="{}">').format(csrf_token()),
@@ -180,7 +186,8 @@ def load_user():
 def ask_to_sign_in():
     """Send a guest to sign in, remembering the feature so they come straight back to it."""
     slug = {"set_budget": "safe-to-spend", "add_expense": "add-expense", "add_bill": "bills", "split": "split",
-            "charts": "charts", "limits": "budget", "export_expenses": "export"}.get(request.endpoint)
+            "charts": "charts", "limits": "budget", "export_expenses": "export",
+            "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals"}.get(request.endpoint)
     return redirect(url_for("login", feature=slug))
 
 
@@ -195,7 +202,7 @@ def login_required(view):
 
 def user_id():
     """The signed-in person's id. It's None for guests, which matches no rows."""
-    return g.user["id"] if g.user else None
+    return g.user["id"] if g.get("user") else None
 
 
 def wanted_feature():
@@ -250,17 +257,30 @@ def read_expense():
     day = parse_date(request.form.get("date")) or date.today()
     if amount is None:
         return None, "Enter an amount above zero, such as 250 or 99.50."
-    if category not in CATEGORIES:
+    if category not in categories():
         return None, "Choose a category."
     if day > date.today():
         return None, "The date can't be in the future."
     return {"amount": amount, "category": category, "date": day.isoformat(),
-            "note": request.form.get("note", "").strip()[:80]}, None
+            "note": request.form.get("note", "").strip()[:80], "tags": read_tags(request.form.get("tags", ""))}, None
+
+
+def read_tags(text):
+    """Tidy "#Office, lunch lunch" into "office lunch"."""
+    return " ".join(dict.fromkeys(re.findall(r"[\w-]{1,20}", text.lower())[:8]))
+
+
+def categories():
+    """The built-in categories plus any the signed-in person has added, with their colours."""
+    if "categories" not in g:
+        added = get_db().execute("SELECT name, color FROM categories WHERE user_id = ? ORDER BY rowid", (user_id(),))
+        g.categories = CATEGORIES | dict(added.fetchall())
+    return g.categories
 
 
 def own_row(table, row_id):
     """Fetch a row that belongs to the signed-in person, or stop with a 404."""
-    assert table in ("expenses", "bills")
+    assert table in ("expenses", "bills", "income", "goals")
     row = get_db().execute(f"SELECT * FROM {table} WHERE id = ? AND user_id = ?", (row_id, g.user["id"])).fetchone()
     return row or abort(404)
 
@@ -552,6 +572,7 @@ def dashboard():
     bills = budget.bills_this_month(get_db(), user_id(), today)
     return render_template(
         "dashboard.html", summary=month_summary(), daily=daily, total=sum(daily), recent=recent_expenses("date DESC, id DESC"),
+        goals=goals_so_far()[:3], earned=monthly_totals("income", today, 1)[0]["total"],
         next_bill=next((b for b in bills if not b["paid"]), None), bill_count=len(bills),
         spent=spent_by_category(today), limits=category_limits())
 
@@ -651,7 +672,7 @@ def limits():
         return ask_to_sign_in()
     db = get_db()
     if request.method == "POST":
-        texts = {name: request.form.get(f"limit_{name}", "").strip() for name in CATEGORIES}
+        texts = {name: request.form.get(f"limit_{name}", "").strip() for name in categories()}
         amounts = {name: parse_amount(text) for name, text in texts.items() if text}
         monthly = parse_amount(request.form.get("monthly_budget"))
         if monthly is None or None in amounts.values():
@@ -688,7 +709,7 @@ def add_expense():
         category = request.args.get("category")
         return render_template("add.html", today=date.today(), yesterday=date.today() - timedelta(days=1),
                                amount=parse_amount(request.args.get("amount")), recent=recent_expenses(),
-                               chosen=category if category in CATEGORIES else "Food")
+                               chosen=category if category in categories() else "Food")
     if g.user is None:
         return ask_to_sign_in()
     values, error = read_expense()
@@ -696,12 +717,17 @@ def add_expense():
     if error:
         flash(error, "error")
     else:
+        row = {**values, "user_id": g.user["id"], "source": source}
         with get_db() as db:
+            repeat = db.execute(
+                """SELECT 1 FROM expenses WHERE user_id = :user_id AND amount = :amount AND category = :category
+                   AND date = :date AND note = :note""", row).fetchone()
             db.execute(
-                """INSERT INTO expenses (user_id, amount, category, date, note, source)
-                   VALUES (:user_id, :amount, :category, :date, :note, :source)""",
-                {**values, "user_id": g.user["id"], "source": source})
+                """INSERT INTO expenses (user_id, amount, category, date, note, tags, source)
+                   VALUES (:user_id, :amount, :category, :date, :note, :tags, :source)""", row)
         flash(f"{rupees(values['amount'])} added to {values['category']}.")
+        if repeat:
+            flash("You already had one exactly like it. If it's a repeat, delete it in All transactions.", "error")
     return redirect(url_for("pay" if source == "upi" else "add_expense"))
 
 
@@ -713,10 +739,10 @@ def edit_expense(id):
         values, error = read_expense()
         if not error:
             with get_db() as db:
-                db.execute("UPDATE expenses SET amount = :amount, category = :category, date = :date, note = :note "
-                           "WHERE id = :id", {**values, "id": id})
+                db.execute("UPDATE expenses SET amount = :amount, category = :category, date = :date, note = :note, "
+                           "tags = :tags WHERE id = :id", {**values, "id": id})
             flash("Expense updated.")
-            return redirect(url_for("charts"))
+            return redirect(url_for("transactions"))
     return render_template("edit_expense.html", expense=expense, error=error, today=date.today()), 400 if error else 200
 
 
@@ -727,7 +753,7 @@ def delete_expense(id):
     with get_db() as db:
         db.execute("DELETE FROM expenses WHERE id = ?", (id,))
     flash("Expense deleted.")
-    return redirect(url_for("charts"))
+    return redirect(url_for("transactions"))
 
 
 # ---- Split ----
@@ -817,6 +843,199 @@ def delete_bill(id):
     return redirect(url_for("bills"))
 
 
+# ---- Income ----
+
+def monthly_totals(table, today, count):
+    """Totals for the last `count` months, oldest first, including months with nothing in them."""
+    assert table in ("expenses", "income")
+    months, first = [], today.replace(day=1)
+    for _ in range(count):
+        months.append(first)
+        first = (first - timedelta(days=1)).replace(day=1)
+    found = dict(get_db().execute(
+        f"SELECT substr(date, 1, 7), SUM(amount) FROM {table} WHERE user_id = ? AND date >= ? GROUP BY 1",
+        (user_id(), months[-1].isoformat())).fetchall())
+    return [{"label": f"{month:%b}", "total": found.get(month.isoformat()[:7], 0)} for month in reversed(months)]
+
+
+def read_income():
+    amount, day = parse_amount(request.form.get("amount")), parse_date(request.form.get("date")) or date.today()
+    if amount is None:
+        return None, "Enter an amount above zero, such as 25000."
+    if request.form.get("source") not in INCOME_SOURCES:
+        return None, "Choose where the money came from."
+    if day > date.today():
+        return None, "The date can't be in the future."
+    return {"amount": amount, "source": request.form["source"], "date": day.isoformat(),
+            "note": request.form.get("note", "").strip()[:80]}, None
+
+
+@app.route("/income")
+def income():
+    today = date.today()
+    months = [{"label": got["label"], "earned": got["total"], "spent": spent["total"]}
+              for got, spent in zip(monthly_totals("income", today, 6), monthly_totals("expenses", today, 6))]
+    recent = get_db().execute("SELECT * FROM income WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 12",
+                              (user_id(),)).fetchall()
+    return render_template("income.html", months=months, recent=recent, sources=INCOME_SOURCES, today=today)
+
+
+@app.route("/income/add", methods=["POST"])
+@login_required
+def add_income():
+    values, error = read_income()
+    if error:
+        flash(error, "error")
+    else:
+        with get_db() as db:
+            db.execute("INSERT INTO income (user_id, amount, source, date, note) "
+                       "VALUES (:user_id, :amount, :source, :date, :note)", {**values, "user_id": g.user["id"]})
+        flash(f"{rupees(values['amount'])} added from {values['source']}.")
+    return redirect(url_for("income"))
+
+
+@app.route("/income/<int:id>/delete", methods=["POST"])
+@login_required
+def delete_income(id):
+    own_row("income", id)
+    with get_db() as db:
+        db.execute("DELETE FROM income WHERE id = ?", (id,))
+    flash("Income entry deleted.")
+    return redirect(url_for("transactions" if request.form.get("back") == "transactions" else "income"))
+
+
+# ---- All transactions ----
+
+@app.route("/transactions")
+def transactions():
+    today = date.today()
+    if g.user:
+        out = [dict(row) for row in expenses_between(date.min, today)]
+        money_in = [dict(row) for row in get_db().execute("SELECT * FROM income WHERE user_id = ?", (g.user["id"],))]
+    else:
+        out = [{**row, "tags": ""} for row in sample_expenses(today)]
+        money_in = [{"id": None, "amount": 4500000, "source": "Salary", "note": "Monthly salary",
+                     "date": (today - timedelta(days=12)).isoformat()}]
+    rows = [{**row, "kind": "out"} for row in out] + [
+        {**row, "kind": "in", "category": row["source"], "tags": "", "is_bill": 0} for row in money_in]
+    rows.sort(key=lambda row: (row["date"], row["id"] or 0))
+    for row in rows:
+        row["month"] = row["date"][:7]
+        row["month_name"] = f"{date.fromisoformat(row['date']):%B %Y}"
+    return render_template("transactions.html", rows=rows, own=[name for name in categories() if name not in CATEGORIES],
+                           tags=sorted({tag for row in rows for tag in row["tags"].split()}))
+
+
+@app.route("/categories/add", methods=["POST"])
+@login_required
+def add_category():
+    name = " ".join(request.form.get("name", "").split())
+    own = len(categories()) - len(CATEGORIES)
+    if not re.fullmatch(r"\w[\w &-]{0,19}", name):
+        flash("Use up to 20 letters, numbers or spaces for the name.", "error")
+    elif name.lower() in [known.lower() for known in categories()]:
+        flash(f"You already have {name}.", "error")
+    elif own >= 12:
+        flash("You can add up to 12 categories. Remove one first.", "error")
+    else:
+        with get_db() as db:
+            db.execute("INSERT INTO categories VALUES (?, ?, ?)", (g.user["id"], name, MORE_COLORS[own % len(MORE_COLORS)]))
+        flash(f"{name} is ready to use.")
+    return redirect(url_for("transactions"))
+
+
+@app.route("/categories/delete", methods=["POST"])
+@login_required
+def delete_category():
+    name = request.form.get("name", "")
+    if name in CATEGORIES or name not in categories():
+        abort(404)
+    mine = (g.user["id"], name)
+    with get_db() as db:
+        db.execute("UPDATE expenses SET category = 'Other' WHERE user_id = ? AND category = ?", mine)
+        db.execute("DELETE FROM limits WHERE user_id = ? AND category = ?", mine)
+        db.execute("DELETE FROM categories WHERE user_id = ? AND name = ?", mine)
+    flash(f"{name} removed. Its expenses moved to Other.")
+    return redirect(url_for("transactions"))
+
+
+# ---- Savings goals ----
+
+def goals_so_far():
+    """Every goal with what is saved and, if it has a date, what to put aside each month."""
+    today, found = date.today(), []
+    for row in get_db().execute(
+            """SELECT goals.*, COALESCE((SELECT SUM(amount) FROM goal_moves WHERE goal_id = goals.id), 0) AS saved
+               FROM goals WHERE user_id = ? ORDER BY id""", (user_id(),)):
+        goal = {**row, "left": max(0, row["target"] - row["saved"]), "monthly": None}
+        goal["percent"] = min(100, goal["saved"] * 100 // goal["target"])
+        if goal["due"] and goal["left"]:
+            due = date.fromisoformat(goal["due"])
+            goal["late"] = due < today
+            # Count this month too, and round up to a whole rupee so the goal is really met.
+            months = max(1, (due.year - today.year) * 12 + due.month - today.month + (due.day >= today.day))
+            goal["monthly"] = -(-goal["left"] // months // 100) * 100
+        found.append(goal)
+    return found
+
+
+@app.route("/goals")
+def goals():
+    today = date.today()
+    past = [month["total"] for month in monthly_totals("expenses", today, 4)[:-1] if month["total"]]
+    return render_template("goals.html", goals=goals_so_far(), today=today,
+                           typical=sum(past) // len(past) // 100 * 100 if past else None)
+
+
+@app.route("/goals/add", methods=["POST"])
+@login_required
+def add_goal():
+    name, target = request.form.get("name", "").strip()[:40], parse_amount(request.form.get("target"))
+    due = parse_date(request.form.get("due"))
+    if not name or target is None:
+        flash("Give your goal a name and a target above zero.", "error")
+    elif due and due <= date.today():
+        flash("Choose a date in the future, or leave it empty.", "error")
+    else:
+        with get_db() as db:
+            db.execute("INSERT INTO goals (user_id, name, target, due) VALUES (?, ?, ?, ?)",
+                       (g.user["id"], name, target, due and due.isoformat()))
+        flash(f"{name} is set up. Add your first savings to it.")
+    return redirect(url_for("goals"))
+
+
+@app.route("/goals/<int:id>/move", methods=["POST"])
+@login_required
+def move_goal_money(id):
+    goal = own_row("goals", id)
+    amount = parse_amount(request.form.get("amount"))
+    saved = next(found["saved"] for found in goals_so_far() if found["id"] == id)
+    taking = request.form.get("direction") == "out"
+    if amount is None:
+        flash("Enter an amount above zero.", "error")
+    elif taking and amount > saved:
+        flash(f"{goal['name']} only has {rupees(saved)} in it.", "error")
+    else:
+        with get_db() as db:
+            db.execute("INSERT INTO goal_moves (goal_id, amount, date) VALUES (?, ?, ?)",
+                       (id, -amount if taking else amount, date.today().isoformat()))
+        if not taking and saved < goal["target"] <= saved + amount:
+            flash(f"You did it! {goal['name']} is fully saved.")
+        else:
+            flash(f"{rupees(amount)} {'taken from' if taking else 'added to'} {goal['name']}.")
+    return redirect(url_for("goals"))
+
+
+@app.route("/goals/<int:id>/delete", methods=["POST"])
+@login_required
+def delete_goal(id):
+    own_row("goals", id)
+    with get_db() as db:
+        db.execute("DELETE FROM goals WHERE id = ?", (id,))
+    flash("Goal removed.")
+    return redirect(url_for("goals"))
+
+
 # ---- Download ----
 
 @app.route("/export")
@@ -834,17 +1053,31 @@ def export_expenses():
     start = parse_date(request.args.get("from")) or date.min
     end = parse_date(request.args.get("to")) or date.max
     category = request.args.get("category")
+    rows = [row for row in reversed(expenses_between(start, end))
+            if category not in categories() or row["category"] == category]
+    return csv_file("cashlume-expenses.csv", ["Date", "Category", "Amount (INR)", "Note", "Tags"],
+                    [[row["date"], row["category"], row["amount"], row["note"], row["tags"]] for row in rows])
+
+
+@app.route("/income.csv")
+@login_required
+def export_income():
+    rows = get_db().execute("SELECT * FROM income WHERE user_id = ? ORDER BY date, id", (g.user["id"],))
+    return csv_file("cashlume-income.csv", ["Date", "Source", "Amount (INR)", "Note"],
+                    [[row["date"], row["source"], row["amount"], row["note"]] for row in rows])
+
+
+def csv_file(filename, header, rows):
+    def cell(value):
+        if isinstance(value, int):
+            return f"{value / 100:.2f}"
+        # A leading quote stops spreadsheets from running text as a formula.
+        return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
     out = io.StringIO()
-    writer = csv.writer(out)
-    writer.writerow(["Date", "Category", "Amount (INR)", "Note"])
-    for row in reversed(expenses_between(start, end)):
-        if category in CATEGORIES and row["category"] != category:
-            continue
-        # A leading quote stops spreadsheets from running a note as a formula.
-        note = "'" + row["note"] if row["note"][:1] in ("=", "+", "-", "@", "\t", "\r") else row["note"]
-        writer.writerow([row["date"], row["category"], f"{row['amount'] / 100:.2f}", note])
-    return Response("﻿" + out.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": "attachment; filename=cashlume-expenses.csv"})
+    csv.writer(out).writerows([header, *([cell(value) for value in row] for row in rows)])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
 
 
 if __name__ == "__main__":

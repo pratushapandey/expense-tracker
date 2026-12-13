@@ -17,6 +17,7 @@
             <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off" placeholder="Lunch with Priya"></label>
             <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
         </div>
+        <label class="field">Tags (optional)<input name="tags" maxlength="120" autocomplete="off" placeholder="office, refundable"></label>
         <div class="quick quick-left" role="group" aria-label="Pick a day">
             <button type="button" data-day="{{ today }}">Today</button>
             <button type="button" data-day="{{ yesterday }}">Yesterday</button>

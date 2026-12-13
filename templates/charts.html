@@ -44,7 +44,7 @@
     </section>
 
     <section class="panel">
-        <div class="panel-head"><h2>Expenses</h2><a class="text-link" href="{{ url_for('export') }}">Download</a></div>
+        <div class="panel-head"><h2>Expenses</h2><a class="text-link" href="{{ url_for('transactions') }}">Search all</a></div>
         <ul class="rows" id="expense-rows">
             {% for e in expenses %}
             <li data-bar="{{ e.bar }}" data-category="{{ e.category }}" data-amount="{{ e.amount }}" data-color="{{ categories[e.category] }}">

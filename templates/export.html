@@ -12,6 +12,7 @@
         </div>
         <label class="field">Category<select name="category"><option value="">All categories</option>{% for name in categories %}<option>{{ name }}</option>{% endfor %}</select></label>
         <button class="button button-big">Download <span id="export-count"></span></button>
+        <p class="export-also"><a class="text-link" href="{{ url_for('export_income') }}">Download my income too</a></p>
     </form>
 
     <div class="sheet-wrap">
