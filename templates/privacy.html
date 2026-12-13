@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy — Cashlume{% endblock %}
+
+{% block content %}
+
+<article class="legal">
+    <header class="legal-header">
+        <div class="hero-badge">Legal</div>
+        <h1>Privacy Policy</h1>
+        <p class="legal-updated">Last updated: 13 December 2026</p>
+    </header>
+
+    <div class="legal-card">
+        <p>This policy explains how Cashlume ("we", "us") collects, uses, shares and protects your personal data when you use our website and expense tracking service, including when you pay for a plan.</p>
+        <p>It should be read together with our <a href="{{ url_for('terms') }}">Terms and Conditions</a>.</p>
+
+        <nav class="legal-toc" aria-label="Contents">
+            <ol>
+                <li><a href="#data-we-collect">Data We Collect</a></li>
+                <li><a href="#payment-information">Payment Information</a></li>
+                <li><a href="#how-we-use-your-data">How We Use Your Data</a></li>
+                <li><a href="#cookies">Cookies</a></li>
+                <li><a href="#how-we-share-your-data">How We Share Your Data</a></li>
+                <li><a href="#third-party-services">Third Party Services</a></li>
+                <li><a href="#data-storage">Data Storage</a></li>
+                <li><a href="#security">Security</a></li>
+                <li><a href="#your-rights">Your Rights</a></li>
+                <li><a href="#children-s-privacy">Children's Privacy</a></li>
+                <li><a href="#changes-to-this-policy">Changes to This Policy</a></li>
+                <li><a href="#contact-us">Contact Us</a></li>
+            </ol>
+        </nav>
+
+        <h2 id="data-we-collect">1. Data We Collect</h2>
+        <p>We collect the following information:</p>
+        <ul>
+            <li><strong>Account details:</strong> your name, email address and password.</li>
+            <li><strong>Expense records:</strong> the amounts, categories, dates and descriptions you enter.</li>
+            <li><strong>Billing information:</strong> the plan you buy, the amount, date and status of each payment, the transaction reference, and any billing address or tax details you give us.</li>
+            <li><strong>Technical information:</strong> your IP address, browser type and the pages you request.</li>
+            <li><strong>Messages:</strong> what you send us when you contact support.</li>
+        </ul>
+        <p>Please do not enter card numbers, bank account numbers, PINs or passwords in your expense descriptions.</p>
+
+        <h2 id="payment-information">2. Payment Information</h2>
+        <p>Payments are processed by a third party payment provider. You give your card, UPI or bank details directly to the provider, and it handles them under its own privacy policy.</p>
+        <p>We do not receive or store your full card number, CVV, UPI PIN or net banking password. The provider sends us only what we need to manage your purchase, such as the payment status, a transaction reference, the payment type and, for cards, the last four digits.</p>
+        <p>We will never ask for your card PIN, CVV, UPI PIN or one-time password by email, phone or message.</p>
+
+        <h2 id="how-we-use-your-data">3. How We Use Your Data</h2>
+        <p>We use your data to:</p>
+        <ul>
+            <li>Create your account and sign you in.</li>
+            <li>Save your expenses and show you totals, categories and summaries.</li>
+            <li>Process purchases, renewals, cancellations and refunds, and send receipts.</li>
+            <li>Prevent fraud and keep the service secure.</li>
+            <li>Answer your questions and send important service messages.</li>
+            <li>Meet legal, tax and accounting duties.</li>
+        </ul>
+        <p>We process your data with your consent, or where the law otherwise allows or requires it. We do not sell your personal data or use your expense records for advertising.</p>
+
+        <h2 id="cookies">4. Cookies</h2>
+        <p>We use essential cookies to keep you signed in and protect your account. The payment provider may set its own cookies at checkout, including to detect fraud. You can block cookies in your browser, but signing in or paying may then stop working.</p>
+
+        <h2 id="how-we-share-your-data">5. How We Share Your Data</h2>
+        <p>We share personal data only when needed, with:</p>
+        <ul>
+            <li><strong>Payment providers and banks</strong>, to process payments, refunds and disputes.</li>
+            <li><strong>Service providers</strong> that host the service or send email for us, who may use the data only to provide those services.</li>
+            <li><strong>Professional advisers and auditors</strong>, where needed for our business.</li>
+            <li><strong>Authorities</strong>, where the law requires it or to investigate fraud.</li>
+            <li><strong>A new owner</strong>, if our business is sold or merged, subject to this policy.</li>
+        </ul>
+
+        <h2 id="third-party-services">6. Third Party Services</h2>
+        <p>Cashlume loads its fonts from Google Fonts. When you open a page, your browser connects to Google's servers, which receive your IP address and basic browser information.</p>
+        <p>Third parties, including Google and our payment provider, handle data under their own privacy policies. Please read those policies to understand their practices.</p>
+
+        <h2 id="data-storage">7. Data Storage</h2>
+        <p>Your account details and expenses are stored in the Cashlume database. Some of our service providers may process data outside India. Where they do, we follow the legal requirements for such transfers.</p>
+        <p>We keep data only for as long as we need it:</p>
+        <ul>
+            <li>Account details and expense records: until you delete them or close your account.</li>
+            <li>Payment and invoice records: for the period required by tax and accounting law, even after your account is closed.</li>
+            <li>Support messages and technical logs: for as long as needed to resolve issues and keep the service secure.</li>
+        </ul>
+
+        <h2 id="security">8. Security</h2>
+        <p>We use reasonable technical and organisational measures to protect your data. No method of storage or transmission is completely secure, so please use a strong password that you do not use elsewhere.</p>
+        <p>If a personal data breach affects you, we will notify you and the relevant authorities as the law requires.</p>
+
+        <h2 id="your-rights">9. Your Rights</h2>
+        <p>Depending on the law that applies to you, you may have the right to:</p>
+        <ul>
+            <li>Ask what personal data we hold about you and get a copy.</li>
+            <li>Correct or update your data.</li>
+            <li>Ask us to delete your data.</li>
+            <li>Withdraw your consent at any time.</li>
+            <li>Nominate someone to use your rights if you die or become unable to.</li>
+            <li>Complain to us and, if you are not satisfied, to the data protection authority.</li>
+        </ul>
+        <p>To use any of these rights, email <a href="mailto:privacy@cashlum.com">privacy@cashlum.com</a>. We may need to confirm your identity first. If you withdraw consent or ask for deletion, we may be unable to keep providing the service, and we may keep records that the law requires.</p>
+
+        <h2 id="children-s-privacy">10. Children's Privacy</h2>
+        <p>Cashlume is not intended for anyone under 18, and we do not knowingly collect their data. If you believe a child has given us personal data, please contact us so we can delete it.</p>
+
+        <h2 id="changes-to-this-policy">11. Changes to This Policy</h2>
+        <p>We may update this policy. We will post the new version here and change the date above. If a change is significant, we will tell you by email or in the app before it applies, and ask for your consent where the law requires it.</p>
+
+        <h2 id="contact-us">12. Contact Us</h2>
+        <p>For privacy questions, requests or complaints, contact our Grievance Officer:</p>
+        <ul>
+            <li>Name: [Grievance Officer name]</li>
+            <li>Email: <a href="mailto:privacy@cashlum.com">privacy@cashlum.com</a></li>
+            <li>Company: Cashlume</li>
+            <li>Address: [Registered address]</li>
+        </ul>
+    </div>
+</article>
+
+{% endblock %}
