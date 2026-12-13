@@ -1,0 +1,31 @@
+{% extends "feature.html" %}
+{% block title %}About — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage stage-ink about-hero">
+        <h1>Money should feel clear, not stressful</h1>
+        <p>Cashlume is a personal expense tracker for India. It answers one question each morning: how much can I safely spend today?</p>
+    </section>
+    <section class="about-text">
+        <h2>Why it exists</h2>
+        <p>Most apps tell you where your money went after it's gone. Cashlume sets your bills aside first, then shows what's really left, so you can decide before you pay.</p>
+    </section>
+    <section class="about-grid" aria-label="What we believe">
+        <article class="panel"><h2>Honest numbers</h2><p>Forecasts and scores are labelled as estimates, and sample data is marked as sample data.</p></article>
+        <article class="panel"><h2>Your data is yours</h2><p>We don't sell it or use it for ads. Download it or delete it whenever you like.</p></article>
+        <article class="panel"><h2>For everyone in the family</h2><p>Use it in English, Hindi or Bengali, share trips and bills, and track pocket money.</p></article>
+    </section>
+    <div class="goal-grid">
+        <section class="panel about-text"><h2>What you can do</h2><p>There are {{ count }} tools, from daily budgets, bills and UPI payments to net worth, loans and tax-year reports.</p><p>You can look around without an account.</p></section>
+        <section class="panel about-text"><h2>What we don't do</h2><p>Cashlume isn't a bank, lender or payment service. It never holds your money, and never asks for a PIN, CVV or one-time password.</p><p>Payments happen in your own UPI or bank app.</p></section>
+    </div>
+    <section class="about-text">
+        <h2>How it makes money</h2>
+        <p>It doesn't yet. Cashlume is free and nothing is for sale. If that changes, we'll say so clearly first.</p>
+    </section>
+    <section class="stage stage-lilac about-end">
+        <div><h2>Tell us what you think</h2><p>Write to <a class="text-link" href="mailto:support@cashlum.com">support@cashlum.com</a> or leave feedback.</p></div>
+        <a class="button button-big" href="{{ url_for('feedback') }}">Give feedback</a>
+    </section>
+</div>
+{% endblock %}

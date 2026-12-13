@@ -56,34 +56,72 @@ document.addEventListener('DOMContentLoaded', () => {
     form.querySelector('button:not([type="button"])').focus();
 });
 
-// Cookie choice. The sign-in cookie is always needed; Google's account suggestions are optional.
-const COOKIE_KEY = 'cashlume.cookies';
+// Cookie choice. The sign-in cookie is always needed. Everything optional asks allowsCookies() first, which says
+// no until the person agrees. The answer is kept for a year, then asked again. Raise COOKIE_VERSION to ask
+// everyone again, which is needed if a new kind of optional cookie is added.
+const COOKIE_KEY = 'cashlume.cookies', COOKIE_VERSION = 2, COOKIE_DAYS = 365;
 
 function cookieChoice() {
-    try { return localStorage.getItem(COOKIE_KEY); } catch { return null; }
+    try {
+        const saved = JSON.parse(localStorage.getItem(COOKIE_KEY));
+        return saved?.version === COOKIE_VERSION && Date.now() - saved.at < COOKIE_DAYS * 86400000 ? saved : null;
+    } catch { return null; }
 }
+const allowsCookies = kind => Boolean(cookieChoice()?.[kind]);
 
 (() => {
-    const card = document.getElementById('cookie-card');
-    const toggle = document.getElementById('cookie-google'); // only on the Cookies page
-    card.hidden = Boolean(cookieChoice()) || Boolean(toggle);
+    const card = document.getElementById('cookie-card'), form = document.getElementById('cookie-form');
+    const more = document.getElementById('cookie-more'), status = document.getElementById('cookie-status'); // status: only on the Cookies page
+    let opener = null;
 
-    const choose = choice => {
-        try { localStorage.setItem(COOKIE_KEY, choice); } catch { /* ask again next time */ }
-        card.hidden = true;
+    const expand = open => {
+        form.hidden = !open;
+        more.hidden = open;
+        more.setAttribute('aria-expanded', open);
     };
+    const show = () => {
+        if (!status) return;
+        const now = cookieChoice();
+        status.textContent = !now ? "You haven't chosen yet, so only the necessary cookie is used."
+            : now.preferences && now.google ? 'You accepted all cookies.'
+            : now.preferences ? 'You allowed necessary and preference cookies.'
+            : now.google ? 'You allowed necessary cookies and Google suggestions.' : 'You allowed only the necessary cookie.';
+    };
+
+    function choose(preferences, google) {
+        const before = allowsCookies('google');
+        try { localStorage.setItem(COOKIE_KEY, JSON.stringify({ version: COOKIE_VERSION, at: Date.now(), preferences, google })); } catch { /* ask again next time */ }
+        if (!preferences) try { localStorage.removeItem('cashlume.upi-id'); } catch { /* nothing was saved */ }
+        if (!google) {
+            document.cookie = 'g_state=; Max-Age=0; path=/';
+            window.google?.accounts?.id?.cancel();
+        } else if (!before && typeof startGoogle === 'function') startGoogle();
+        card.hidden = true;
+        opener?.focus();
+        show();
+    }
+
     card.addEventListener('click', event => {
         const { cookies } = event.target.dataset;
-        if (!cookies) return;
-        choose(cookies);
-        if (cookies === 'all' && typeof startGoogle === 'function' && !document.getElementById('google-button')) startGoogle();
+        if (cookies) choose(cookies === 'all', cookies === 'all');
     });
-    if (toggle) {
-        toggle.checked = cookieChoice() === 'all';
-        toggle.addEventListener('change', () => {
-            choose(toggle.checked ? 'all' : 'necessary');
-            if (!toggle.checked) document.cookie = 'g_state=; Max-Age=0; path=/';
-            document.getElementById('cookie-saved').textContent = 'Saved.';
-        });
-    }
+    more.addEventListener('click', () => { expand(true); form.elements.preferences.focus(); });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        choose(form.elements.preferences.checked, form.elements.google.checked);
+    });
+    document.querySelectorAll('[data-cookie-settings]').forEach(button => button.addEventListener('click', () => {
+        opener = button;
+        form.elements.preferences.checked = allowsCookies('preferences');
+        form.elements.google.checked = allowsCookies('google');
+        expand(true);
+        card.hidden = false;
+        card.focus();
+    }));
+    card.addEventListener('keydown', event => { // closing without choosing only makes sense once there is a choice
+        if (event.key === 'Escape' && cookieChoice()) { card.hidden = true; opener?.focus(); }
+    });
+
+    card.hidden = Boolean(cookieChoice());
+    show();
 })();

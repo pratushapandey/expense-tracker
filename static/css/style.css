@@ -410,8 +410,8 @@ a { color: inherit; text-decoration: none; }
 .footer-brand a { font-size: 1.3rem; font-weight: 600; }
 .footer .brand-icon { color: var(--accent-2); font-size: 1.5rem; }
 .footer-brand p { max-width: 26ch; margin-top: 0.5rem; color: #c3b8dd; }
-.footer nav a { display: block; width: fit-content; padding: 0.3rem 0; color: #d5cbee; font-size: 0.95rem; }
-.footer nav a:hover { color: #fff; text-decoration: underline; }
+.footer nav a, .footer nav button { display: block; width: fit-content; padding: 0.3rem 0; border: 0; background: none; color: #d5cbee; font: 400 0.95rem var(--font-body); cursor: pointer; }
+.footer nav a:hover, .footer nav button:hover { color: #fff; text-decoration: underline; }
 .footer h2 { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600; }
 .footer-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 2rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.15); color: #b3a7d0; font-size: 0.85rem; }
 
@@ -435,15 +435,22 @@ a { color: inherit; text-decoration: none; }
 .cookie-card h2 { font-size: 1.1rem; font-weight: 600; }
 .cookie-card p { margin: 0.4rem 0 1rem; color: var(--ink-muted); font-size: 0.93rem; line-height: 1.55; }
 .cookie-card a { color: var(--accent); font-weight: 600; text-decoration: underline; }
+.cookie-card { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.cookie-card label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-top: 1px solid var(--border-soft); color: var(--ink-muted); font-size: 0.88rem; cursor: pointer; }
+.cookie-card label b { display: block; color: var(--ink); font-size: 0.97rem; }
+.cookie-card .switch:disabled { opacity: 0.55; cursor: default; }
+.cookie-card form .cookie-save { width: 100%; margin: 0.5rem 0; }
+.cookie-card .cookie-save, .cookie-choices .cookie-save { min-height: 46px; padding: 0 1.4rem; border: 2px solid var(--accent); border-radius: 99px; background: var(--accent); color: #fff; font: 600 0.95rem var(--font-body); cursor: pointer; }
+.cookie-card .cookie-save:hover, .cookie-choices .cookie-save:hover { background: var(--accent-dark); }
+.cookie-card .cookie-more { display: block; min-height: 40px; margin: 0.4rem auto 0; border: 0; text-decoration: underline; }
+.cookie-card .cookie-more[hidden] { display: none; }
 .cookie-card div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .cookie-card button { min-height: 46px; border: 2px solid var(--accent); border-radius: 99px; background: none; color: var(--accent); font: 600 0.95rem var(--font-body); cursor: pointer; }
 .cookie-card button:hover { background: var(--accent-light); }
 .cookie-card button:focus-visible, .switch:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 
-.cookie-choices { margin-top: 1.5rem; padding: 0.5rem 1.25rem; border-radius: 18px; background: var(--paper-warm); }
-.cookie-choices > div, .cookie-choices > label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
-.cookie-choices > label { border-top: 1px solid var(--border); cursor: pointer; }
-.cookie-choices span, #cookie-saved { flex: none; color: #1f7f4c; font-weight: 600; }
+.cookie-choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; padding: 1.1rem 1.25rem; border-radius: 18px; background: var(--paper-warm); }
+.cookie-choices p { margin: 0; font-weight: 600; }
 .switch { -webkit-appearance: none; appearance: none; flex: none; width: 56px; height: 32px; padding: 4px; border-radius: 99px; background: #b3a7d0; cursor: pointer; transition: background 0.2s; }
 .switch::before { content: ''; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
 .switch:checked { background: var(--accent); }
@@ -487,3 +494,22 @@ a { color: inherit; text-decoration: none; }
 .btn-passkey:hover { background: var(--accent-light); }
 .btn-passkey:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
 .passkey-error { margin-top: 0.6rem; color: var(--danger); font-size: 0.92rem; }
+
+/* Language */
+.nav-lang { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--accent-light); }
+.nav-lang button { min-width: 34px; min-height: 30px; padding: 0 0.4rem; border: 0; border-radius: 99px; background: none; color: var(--accent-dark); font: 600 0.85rem var(--font-body); cursor: pointer; }
+.nav-lang [aria-current] { background: var(--accent); color: #fff; }
+.nav-lang button:focus-visible, .footer-lang button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.footer-lang { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: var(--max-width); margin: 2rem auto 0; }
+.footer-lang button { min-height: 40px; padding: 0 1rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 99px; background: none; color: #d5cbee; font: 500 0.95rem var(--font-body); cursor: pointer; }
+.footer-lang [aria-current] { background: #fff; color: var(--ink); }
+/* Hindi and Bengali letters join up and reach higher, so tight spacing would break them. */
+:is(:lang(hi), :lang(bn)) :is(h1, h2, h3, strong, b, p, button, a, span, label) { letter-spacing: normal !important; }
+:is(:lang(hi), :lang(bn)) :is(h1, h2) { line-height: 1.35 !important; }
+@media (max-width: 760px) { .nav-lang { display: none; } }
+
+/* Mobile number beside its calling code */
+.dial-box { display: flex; align-items: center; gap: 0.6rem; }
+.dial-box > span { flex: none; min-width: 3.2rem; padding: 0.65rem 0.6rem; border-radius: 12px; background: var(--accent-light); color: var(--accent-dark); font-weight: 600; text-align: center; }
+.dial-box > input { flex: 1; min-width: 0; }
+select.form-input { text-overflow: ellipsis; }

@@ -41,7 +41,7 @@
         $('split-error').hidden = !error;
         if (error) { (share() ? upi : amount).focus(); return; }
         if (askToSignIn(form)) return;
-        try { localStorage.setItem(KEY, id); } catch { /* only saves retyping */ }
+        if (allowsCookies('preferences')) try { localStorage.setItem(KEY, id); } catch { /* only saves retyping */ }
         QR.draw($('split-qr'), `upi://pay?pa=${id}&am=${(share() / 100).toFixed(2)}&cu=INR`);
         $('qr-share').textContent = rupees(share());
         $('split-dialog').showModal();

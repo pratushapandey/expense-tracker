@@ -1,0 +1,34 @@
+{% extends "feature.html" %}
+{% block title %}CIBIL score — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage cibil-stage">
+        <div class="flow">
+            <h1>{% if now %}Where your score stands{% else %}Do you know your score?{% endif %}</h1>
+            {% set part = ((now.score - 300) / 600 * 100) | round(1) if now else 0 %}
+            <svg class="dial" viewBox="0 0 220 132" role="img" aria-label="{{ 'Score ' ~ now.score ~ ' out of 900' if now else 'No score yet' }}"><path d="M20 110A90 90 0 0 1 200 110" pathLength="100"/>{% if now and part %}<path class="dial-now" d="M20 110A90 90 0 0 1 200 110" pathLength="100" stroke-dasharray="{{ part }} 200"/>{% endif %}<text x="110" y="100">{{ now.score if now else '?' }}</text><text class="dial-end" x="20" y="130">300</text><text class="dial-end" x="200" y="130">900</text></svg>
+            {% if now %}<p><b>{{ band }}</b>{% if change %} · {{ 'Up' if change > 0 else 'Down' }} {{ change | abs }}{% endif %}</p><p class="ahead-hint">These names are a rough guide. Each lender sets its own rules, and many look for 750 or more.</p>{% endif %}
+            {% if not user %}<p class="sample">Sample data</p>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('add_score') }}" id="score-form" class="ticket" data-needs-login="cibil-score">
+            {{ csrf_field() }}
+            <h2>Add your latest score</h2>
+            <p class="ticket-note">You can get one free full report a year from TransUnion CIBIL. Use its own site, and don't pay a middleman.</p>
+            <a class="button button-light" href="https://www.cibil.com/freecibilscore" target="_blank" rel="noopener noreferrer">Get it from cibil.com</a>
+            <div class="pair score-pair">
+                <label class="field">Score<input type="number" name="score" min="300" max="900" placeholder="742" required></label>
+                <label class="field">Date of the report<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
+            </div>
+            <button class="button button-big">Save score</button>
+            <p class="ahead-hint">Cashlume can't look up your score. Only you can see what you enter. We're not affiliated with TransUnion CIBIL.</p>
+        </form>
+    </section>
+    <div class="goal-grid">
+        <section class="panel"><h2>What usually helps</h2><ul class="steps"><li>Pay every loan and card bill on time.</li><li>Keep card use well under the limit.</li><li>Apply for new credit only when you need it.</li><li>Check your report for mistakes and dispute them with the bureau.</li></ul></section>
+        {% if habits %}<section class="panel"><h2>From what you've logged</h2><ul class="rows">{% for good, text in habits %}<li><span aria-hidden="true">{{ '✓' if good else '⚠' }}</span><div>{{ text }}</div></li>{% endfor %}</ul></section>{% endif %}
+    </div>
+    {% if user and rows %}
+    <section class="panel"><h2>Your history</h2><ul class="rows">{% for row in rows %}<li><div><b>{{ row.score }}</b><small>{{ row.date | short_date }}</small></div><div class="row-actions"><form method="POST" action="{{ url_for('delete_score') }}" data-confirm="Remove this score?">{{ csrf_field() }}<input type="hidden" name="date" value="{{ row.date }}"><button>Remove</button></form></div></li>{% endfor %}</ul></section>
+    {% endif %}
+</div>
+{% endblock %}

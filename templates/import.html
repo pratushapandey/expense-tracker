@@ -26,6 +26,7 @@
                 <label><span class="sr-only">{{ 'Category' if row.kind == 'out' else 'Source' }}</span><select>{% for name in (categories if row.kind == 'out' else sources) %}<option{% if name == row.guess %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
                 <strong{% if row.kind == 'in' %} class="is-plus"{% endif %}>{{ '+' if row.kind == 'in' }}{{ row.amount | rupees }}</strong></li>
         {% endfor %}</ul>
+        {{ ui.account_select(my_accounts(), none, 'Which account is this statement for?') }}
         <div class="review-bar"><p id="review-total" role="status"></p><a class="text-link" href="{{ url_for('statement') }}">Start again</a><button class="button">Save payments</button></div>
     </form>
     {% endif %}

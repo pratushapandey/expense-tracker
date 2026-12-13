@@ -22,7 +22,55 @@ CREATE TABLE IF NOT EXISTS users (
     totp TEXT,
     totp_next TEXT,
     totp_step INTEGER NOT NULL DEFAULT 0,
-    frozen INTEGER NOT NULL DEFAULT 0
+    frozen INTEGER NOT NULL DEFAULT 0,
+    remind_bills INTEGER NOT NULL DEFAULT 0,
+    remind_low INTEGER,
+    ai_ok INTEGER NOT NULL DEFAULT 0,
+    country TEXT,
+    phone TEXT,
+    lang TEXT,
+    alert_over INTEGER DEFAULT 50000
+);
+CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    rating INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recharges (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    number TEXT NOT NULL,
+    operator TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    days INTEGER NOT NULL,
+    ends TEXT NOT NULL,
+    UNIQUE (user_id, number)
+);
+CREATE TABLE IF NOT EXISTS pockets (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    cadence TEXT NOT NULL,
+    due TEXT NOT NULL,
+    due_day INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pocket_moves (
+    id INTEGER PRIMARY KEY,
+    pocket_id INTEGER NOT NULL REFERENCES pockets(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scores (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    score INTEGER NOT NULL CHECK (score BETWEEN 300 AND 900),
+    PRIMARY KEY (user_id, date)
 );
 CREATE TABLE IF NOT EXISTS attempts (
     key TEXT NOT NULL,
@@ -53,7 +101,11 @@ CREATE TABLE IF NOT EXISTS expenses (
     is_bill INTEGER NOT NULL DEFAULT 0,
     bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
     tags TEXT NOT NULL DEFAULT '',
-    since_balance INTEGER NOT NULL DEFAULT 1
+    since_balance INTEGER NOT NULL DEFAULT 1,
+    account_id INTEGER REFERENCES holdings(id) ON DELETE SET NULL,
+    moves_account INTEGER NOT NULL DEFAULT 1,
+    lat REAL,
+    lng REAL
 );
 CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -68,7 +120,9 @@ CREATE TABLE IF NOT EXISTS income (
     source TEXT NOT NULL,
     date TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
-    since_balance INTEGER NOT NULL DEFAULT 1
+    since_balance INTEGER NOT NULL DEFAULT 1,
+    account_id INTEGER REFERENCES holdings(id) ON DELETE SET NULL,
+    moves_account INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS devices (
     id INTEGER PRIMARY KEY,
@@ -140,7 +194,33 @@ CREATE TABLE IF NOT EXISTS holdings (
     value INTEGER NOT NULL CHECK (value >= 0),
     rate INTEGER NOT NULL DEFAULT 0,
     monthly INTEGER NOT NULL DEFAULT 0,
-    credit_limit INTEGER
+    credit_limit INTEGER,
+    bank TEXT NOT NULL DEFAULT '',
+    last4 TEXT NOT NULL DEFAULT '',
+    due_day INTEGER,
+    value_date TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS transfers (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    from_id INTEGER NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+    to_id INTEGER NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    date TEXT NOT NULL,
+    moves_from INTEGER NOT NULL DEFAULT 1,
+    moves_to INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, key)
+);
+CREATE TABLE IF NOT EXISTS rates (
+    code TEXT PRIMARY KEY,
+    rupees REAL NOT NULL,
+    day TEXT NOT NULL,
+    fetched INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS worth_history (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -197,9 +277,20 @@ def init_db():
             ("users", "totp", "TEXT"), ("users", "totp_next", "TEXT"), ("users", "totp_step", "INTEGER NOT NULL DEFAULT 0"),
             ("users", "frozen", "INTEGER NOT NULL DEFAULT 0"),
             ("expenses", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
-            ("income", "since_balance", "INTEGER NOT NULL DEFAULT 1")):
+            ("income", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
+            ("users", "remind_bills", "INTEGER NOT NULL DEFAULT 0"), ("users", "remind_low", "INTEGER"),
+            ("users", "ai_ok", "INTEGER NOT NULL DEFAULT 0"), ("users", "phone", "TEXT"), ("users", "country", "TEXT"), ("users", "lang", "TEXT"),
+            ("users", "alert_over", "INTEGER DEFAULT 50000"),
+            ("expenses", "account_id", "INTEGER REFERENCES holdings(id) ON DELETE SET NULL"),
+            ("expenses", "moves_account", "INTEGER NOT NULL DEFAULT 1"), ("expenses", "lat", "REAL"), ("expenses", "lng", "REAL"),
+            ("income", "account_id", "INTEGER REFERENCES holdings(id) ON DELETE SET NULL"),
+            ("income", "moves_account", "INTEGER NOT NULL DEFAULT 1"),
+            ("holdings", "bank", "TEXT NOT NULL DEFAULT ''"), ("holdings", "last4", "TEXT NOT NULL DEFAULT ''"),
+            ("holdings", "due_day", "INTEGER"), ("holdings", "value_date", "TEXT NOT NULL DEFAULT ''")):
         if column not in [row["name"] for row in db.execute(f"PRAGMA table_info({table})")]:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+    # Numbers saved before countries were asked for are all Indian.
+    db.execute("UPDATE users SET country = 'IN', phone = '+91' || phone WHERE phone NOT LIKE '+%'")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google ON users (google_id)")
     db.commit()
 
@@ -211,7 +302,7 @@ def seed_db(email, password):
     with db:
         db.execute("DELETE FROM users WHERE email = ?", (email,))
         user_id = db.execute(
-            "INSERT INTO users (name, email, password_hash, monthly_budget) VALUES (?, ?, ?, ?)",
+            "INSERT INTO users (name, email, country, phone, password_hash, monthly_budget) VALUES (?, ?, 'IN', '+919000000000', ?, ?)",
             ("Asha Rao", email, generate_password_hash(password), 3500000),
         ).lastrowid
         db.executemany(
@@ -252,6 +343,10 @@ def seed_db(email, password):
                         (user_id, "EPF", "EPF", 14500000, 0, 0, None),
                         (user_id, "Loan", "Bike loan", 5200000, 1050, 420000, None),
                         (user_id, "Credit card", "Credit card", 860000, 0, 0, 8000000)])
+        db.execute("UPDATE holdings SET bank = 'HDFC Bank', last4 = '4821', value_date = ? WHERE user_id = ? AND kind = 'Bank account'",
+                   (today.isoformat(), user_id))
+        db.execute("UPDATE holdings SET bank = 'ICICI Bank', last4 = '7730', due_day = 18, value_date = ? WHERE user_id = ? AND kind = 'Credit card'",
+                   (today.isoformat(), user_id))
         trip = db.execute("INSERT INTO groups (owner_id, name, kind, budget, token) VALUES (?, 'Goa trip', 'Trip', 3000000, ?)",
                           (user_id, secrets.token_urlsafe(16))).lastrowid
         people = [db.execute("INSERT INTO members (group_id, user_id, name) VALUES (?, ?, ?)", (trip, who, name)).lastrowid

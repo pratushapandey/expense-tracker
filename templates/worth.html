@@ -45,7 +45,7 @@
         {% for item in loans %}
         <article class="panel loan" {% if item.monthly and item.value %}data-balance="{{ item.value }}" data-rate="{{ item.rate }}" data-emi="{{ item.monthly }}"{% endif %}>
             <div class="panel-head"><h2>{{ item.name }}</h2><strong>{{ item.value | rupees }}</strong></div>
-            {% if not item.value %}<p>✓ Cleared</p>
+            {% if item.value <= 0 %}<p>✓ Cleared</p>
             {% elif item.monthly %}
             <p data-result>{% if item.payoff %}Clear by {{ item.cleared_by.strftime('%B %Y') }}, with {{ item.payoff.interest | rupees }} in interest.{% else %}⚠ This payment doesn't cover the interest, so the loan keeps growing.{% endif %}</p>
             <label>Pay <b data-extra>₹0</b> extra a month<input class="slider" type="range" min="0" max="{{ [item.monthly // 100, 1000] | max }}" step="100" value="0"></label>
@@ -63,12 +63,12 @@
         <h2>Everything on your list</h2>
         <ul class="rows">{% for item in worth['items'] %}
             <li><div><b>{{ item.name }}</b><small>{{ item.kind }}{% if item.monthly %} · {{ item.monthly | rupees }} a month{% endif %}</small></div>
-                <strong{% if not item.owed %} class="is-plus"{% endif %}>{{ '-' if item.owed and item.value }}{{ item.value | rupees }}</strong>
+                <strong{% if not item.owed %} class="is-plus"{% endif %}>{{ (-item.value if item.owed else item.value) | rupees }}</strong>
                 {% if item.id %}<div class="row-actions">
                     <details class="worth-edit"><summary>Update</summary><form method="POST" action="{{ url_for('update_holding', id=item.id) }}" class="one-line">{{ csrf_field() }}<label class="money"><span class="sr-only">New value for {{ item.name }}</span><input name="value" inputmode="decimal" autocomplete="off" value="{{ ui.plain(item.value) or '0' }}" required></label><button class="button">Save</button></form></details>
                     <form method="POST" action="{{ url_for('delete_holding', id=item.id) }}" data-confirm="Remove {{ item.name }}?">{{ csrf_field() }}<button>Remove</button></form></div>{% endif %}</li>
         {% endfor %}</ul>
-        <p class="ahead-hint">Values stay as you typed them. Update them once a month to build your history.</p>
+        <p class="ahead-hint">Bank accounts and cards move as you log payments with them. Other values stay as you typed them, so update those once a month.</p>
     </section>
     {% endif %}
 </div>

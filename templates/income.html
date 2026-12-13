@@ -29,6 +29,7 @@
                 <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off"></label>
                 <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
             </div>
+            {{ ui.account_select(my_accounts(), none, 'Paid into') }}
             <button class="button button-big">Add income</button>
         </form>
     </section>

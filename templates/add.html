@@ -7,6 +7,10 @@
     <form method="POST" action="{{ url_for('add_expense') }}" id="expense-form" class="add-form" data-needs-login="add-expense">
         <h1>What did you spend?</h1>
         {{ csrf_field() }}
+        {% if config.AI_ENABLED and user %}
+        {% if user.ai_ok %}<div class="scan" id="scan" data-url="{{ url_for('scan_receipt') }}"><label class="button button-light">Scan a receipt<input type="file" class="sr-only" id="photo" accept="image/*"></label><p id="scan-status" role="status"></p></div>
+        {% else %}<p><a class="text-link" href="{{ url_for('assistant') }}">Turn on receipt scanning</a></p>{% endif %}
+        {% endif %}
         <label class="giant"><span class="sr-only">Amount in rupees</span><input name="amount" inputmode="decimal" placeholder="250" autocomplete="off" value="{{ ui.plain(amount) }}" required autofocus></label>
         <div class="quick" role="group" aria-label="Add to the amount">
             {% for step in (10, 50, 100, 500) %}<button type="button" data-add="{{ step }}">+₹{{ step }}</button>{% endfor %}
@@ -14,9 +18,10 @@
         </div>
         {{ ui.category_tiles(categories, chosen) }}
         <div class="pair">
-            <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off" placeholder="Lunch with Priya"></label>
+            <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off" placeholder="Lunch with Priya" value="{{ note }}"></label>
             <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
         </div>
+        {{ ui.account_select(my_accounts(), last_account(), 'Paid from') }}
         <label class="field">Tags (optional)<input name="tags" maxlength="120" autocomplete="off" placeholder="office, refundable"></label>
         <div class="quick quick-left" role="group" aria-label="Tax tags">{% for tag in ('80c', '80d', 'hra', 'business', 'gst') %}<button type="button" data-add-tag="{{ tag }}">#{{ tag }}</button>{% endfor %}</div>
         <div class="quick quick-left" role="group" aria-label="Pick a day">

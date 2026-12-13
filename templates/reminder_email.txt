@@ -1,0 +1,13 @@
+Hi {{ name }},
+{% for line in lines %}
+- {{ line }}
+{%- endfor %}
+
+Already paid? Mark it in Bills so you don't hear about it again:
+{{ link }}
+
+This is based on what you've entered in Cashlume, not on your bank. Cashlume never asks for a PIN, password or card number by email.
+
+Turn off reminders: {{ stop }}
+
+Cashlume

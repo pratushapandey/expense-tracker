@@ -1,0 +1,41 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Pocket money — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage pocket-stage">
+        <div class="flow">
+            <h1>Pocket money, without the arguments</h1>
+            <p>Give it on time, note what they spend, and everyone can see what's left.</p>
+            {% if not user %}<p class="sample">Sample data</p>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('add_pocket') }}" id="pocket-form" class="ticket" data-needs-login="pocket-money">
+            {{ csrf_field() }}
+            <h2>Set up an allowance</h2>
+            <label class="field">Child's name<input name="name" maxlength="40" autocomplete="off" required></label>
+            <fieldset class="picks"><legend>How often</legend><label><input type="radio" name="cadence" value="weekly" checked><span>Every week</span></label><label><input type="radio" name="cadence" value="monthly"><span>Every month</span></label></fieldset>
+            <div class="pair">
+                <label class="field">Amount<span class="money"><input name="amount" inputmode="decimal" autocomplete="off" placeholder="200" required></span></label>
+                <label class="field">First day<input type="date" name="due" value="{{ today }}" required></label>
+            </div>
+            <button class="button button-big">Set it up</button>
+        </form>
+    </section>
+    {% if pockets %}
+    <section class="pockets" aria-label="Allowances">{% for p in pockets %}
+        <article class="panel">
+            <div class="panel-head"><h2>{{ p.name }}</h2><small>{{ p.amount | rupees }} · {{ 'Every week' if p.cadence == 'weekly' else 'Every month' }}</small></div>
+            <strong class="pocket-left">{{ p.left | rupees }}</strong><p>left of {{ p.given | rupees }} given</p>
+            {% if p.given %}<div class="wide-meter"><s style="width:{{ (p.left / p.given * 100) | round(1) }}%"></s></div>{% endif %}
+            <p>{% if p.days < 0 %}Pocket money is late{% elif p.days == 0 %}Pocket money is due today{% elif p.days == 1 %}Next one tomorrow{% else %}Next one in {{ p.days }} days{% endif %}</p>
+            {% if p.id %}
+            <form method="POST" action="{{ url_for('give_pocket', id=p.id) }}">{{ csrf_field() }}{{ ui.account_select(my_accounts(), last_account(), 'Paid from') }}<button class="button">Give {{ p.amount | rupees }}</button></form>
+            <form method="POST" action="{{ url_for('spend_pocket', id=p.id) }}" class="one-line">{{ csrf_field() }}<label class="money"><span class="sr-only">Amount spent</span><input name="amount" inputmode="decimal" autocomplete="off" placeholder="50" required></label><label class="field"><span class="sr-only">What on?</span><input name="note" maxlength="40" autocomplete="off" placeholder="What on?"></label><button class="button button-light">Spent</button></form>
+            {% endif %}
+            {% if p.moves %}<ul class="rows">{% for m in p.moves %}<li><div><b>{{ m.note }}</b><small>{{ m.date | short_date }}</small></div><strong{% if m.amount > 0 %} class="is-plus"{% endif %}>{{ '+' if m.amount > 0 }}{{ m.amount | rupees }}</strong></li>{% endfor %}</ul>{% endif %}
+            {% if p.id %}<div class="row-actions"><form method="POST" action="{{ url_for('delete_pocket', id=p.id) }}" data-confirm="Remove this allowance and its history?">{{ csrf_field() }}<button>Remove</button></form></div>{% endif %}
+        </article>{% endfor %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

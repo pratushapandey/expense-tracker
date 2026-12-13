@@ -193,3 +193,10 @@
 .checkout-verdict[data-level="yes"] { background: #ddf3e6; color: #185f39; }
 .checkout-verdict[data-level="careful"] { background: var(--accent-2-light); color: #7a4a00; }
 .checkout-verdict[data-level="no"] { background: var(--danger-light); color: var(--danger); }
+
+/* Location step */
+.checkout [hidden] { display: none; }
+.place-pin { width: 64px; height: 64px; margin: 0.25rem auto 0.75rem; padding: 14px; border-radius: 50%; background: var(--accent-light); fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+#place-step h3 { font: 800 1.15rem 'Nunito', var(--font-body); }
+#place-about { margin: 0.5rem 0 1.25rem; color: var(--ink-soft); font-size: 0.95rem; }
+#place-step .pay-button + .pay-button { margin-top: 0.6rem; }

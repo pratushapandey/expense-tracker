@@ -1,0 +1,15 @@
+{% extends "feature.html" %}
+{% block title %}Feedback — Cashlume{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+    <header class="page-head"><h1>How is Cashlume working for you?</h1><p>Good or bad, it helps us decide what to fix next.</p></header>
+    <form method="POST" class="panel">
+        {{ csrf_field() }}
+        <fieldset class="stars"><legend>Your rating</legend>{% for n in (5, 4, 3, 2, 1) %}<label><input type="radio" name="rating" value="{{ n }}" aria-label="{{ n }} out of 5" required{% if request.form.get('rating') == n | string %} checked{% endif %}><span aria-hidden="true">★</span></label>{% endfor %}</fieldset>
+        <fieldset class="picks"><legend>What is it about?</legend>{% for kind in kinds %}<label><input type="radio" name="kind" value="{{ kind }}"{% if request.form.get('kind', kinds[0]) == kind %} checked{% endif %}><span>{{ kind }}</span></label>{% endfor %}</fieldset>
+        <label class="field">Your message<textarea name="message" rows="5" maxlength="2000" required>{{ request.form.get('message', '') }}</textarea></label>
+        <p class="ahead-hint">{% if user %}We'll see your email so we can reply.{% else %}You're not signed in, so we can't reply. Add your email if you'd like an answer.{% endif %} Never include a PIN or password.</p>
+        <button class="button button-big">Send feedback</button>
+    </form>
+</div>
+{% endblock %}

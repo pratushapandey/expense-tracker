@@ -9,7 +9,7 @@ import budget
 import forecast as ahead
 import insights as maths
 from app import (all_spending, app, categories, category_limits, goals_so_far, login_required, monthly_totals, own_row,
-                 parse_amount, repeating, rupees, user_id)
+                 parse_amount, repeating, rupees, user_id, with_live_values)
 from database.db import get_db
 
 OWNED = ["Bank account", "Cash", "Mutual fund", "Stocks", "Fixed deposit", "Recurring deposit", "PPF", "EPF", "NPS",
@@ -110,7 +110,7 @@ def stop_challenge(id):
 
 def worth_now():
     if g.user:
-        items = [dict(row) for row in get_db().execute("SELECT * FROM holdings WHERE user_id = ? ORDER BY value DESC", (g.user["id"],))]
+        items = with_live_values(get_db().execute("SELECT * FROM holdings WHERE user_id = ? ORDER BY value DESC", (g.user["id"],)).fetchall())
     else:
         items = [dict(zip(("id", "name", "kind", "value", "rate", "monthly", "credit_limit"), (None, *row))) for row in SAMPLE]
     for item in items:
@@ -126,6 +126,20 @@ def worth_now():
 def save_history(db):
     db.execute("INSERT OR REPLACE INTO worth_history VALUES (?, ?, ?)",
                (g.user["id"], date.today().isoformat()[:7], worth_now()["total"]))
+
+
+def set_value(db, id, value):
+    """Save a new balance. Everything logged so far is already part of it."""
+    db.execute("UPDATE holdings SET value = ?, value_date = ? WHERE id = ?", (value, date.today().isoformat(), id))
+    for table in ("expenses", "income"):
+        db.execute(f"UPDATE {table} SET moves_account = 0 WHERE account_id = ?", (id,))
+    db.execute("UPDATE transfers SET moves_from = 0 WHERE from_id = ?", (id,))
+    db.execute("UPDATE transfers SET moves_to = 0 WHERE to_id = ?", (id,))
+
+
+def back():
+    """Accounts can be changed from two pages, so return to the one they came from."""
+    return redirect(url_for("accounts" if request.form.get("back") == "accounts" else "worth"))
 
 
 def parse_rate(text):
@@ -146,11 +160,15 @@ def optional_amount(text):
 
 @app.route("/net-worth")
 def worth():
+    worth = worth_now()
+    if g.user and worth["items"]:
+        with get_db() as db:  # account balances move by themselves, so keep this month's total current
+            save_history(db)
     months = [dict(row) for row in get_db().execute(
         "SELECT * FROM worth_history WHERE user_id = ? ORDER BY month DESC LIMIT 12", (user_id(),))][::-1]
     for month in months:
         month["label"] = f"{date.fromisoformat(month['month'] + '-01'):%b}"
-    return render_template("worth.html", worth=worth_now(), months=months, owned=OWNED, owed=OWED)
+    return render_template("worth.html", worth=worth, months=months, owned=OWNED, owed=OWED)
 
 
 @app.route("/net-worth/add", methods=["POST"])
@@ -168,9 +186,9 @@ def add_holding():
     else:
         owed = kind in OWED
         with get_db() as db:
-            db.execute("INSERT INTO holdings (user_id, kind, name, value, rate, monthly, credit_limit) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            db.execute("INSERT INTO holdings (user_id, kind, name, value, rate, monthly, credit_limit, value_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                        (g.user["id"], kind, name or kind, value, rate if owed else 0, monthly,
-                        limit or None if kind == "Credit card" else None))
+                        limit or None if kind == "Credit card" else None, date.today().isoformat()))
             if owed and monthly and due and 1 <= due <= 31:
                 db.execute("INSERT INTO bills (user_id, name, amount, due_day) VALUES (?, ?, ?, ?)",
                            (g.user["id"], name or kind, monthly, due))
@@ -189,10 +207,10 @@ def update_holding(id):
         flash("Enter the new value, or 0 if it's cleared.", "error")
     else:
         with get_db() as db:
-            db.execute("UPDATE holdings SET value = ? WHERE id = ?", (value, id))
+            set_value(db, id, value)
             save_history(db)
         flash(f"{item['name']} is now {rupees(value)}.")
-    return redirect(url_for("worth"))
+    return back()
 
 
 @app.route("/net-worth/<int:id>/delete", methods=["POST"])
@@ -202,8 +220,8 @@ def delete_holding(id):
     with get_db() as db:
         db.execute("DELETE FROM holdings WHERE id = ?", (id,))
         save_history(db)
-    flash("Removed. Any bill you added for it stays in Bills.")
-    return redirect(url_for("worth"))
+    flash("Removed. Anything you logged with it is still in your transactions.")
+    return back()
 
 
 # ---- Future simulator ----

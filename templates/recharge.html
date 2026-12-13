@@ -1,0 +1,35 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Mobile recharge — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage recharge-stage">
+        <div class="flow">
+            <h1>Never run out of recharge</h1>
+            <ol class="steps"><li>Pick your operator and recharge on its official page.</li><li>Log it here with the number of days it lasts.</li><li>See what ends next, and get an email 2 days before if bill alerts are on.</li></ol>
+            <p class="ahead-hint">The payment happens on your operator's site. Cashlume can't recharge a phone itself.</p>
+        </div>
+        <form method="POST" action="{{ url_for('add_recharge') }}" id="recharge-form" class="ticket" data-needs-login="recharge">
+            {{ csrf_field() }}
+            <h2>Recharge a number</h2>
+            <fieldset class="picks"><legend>Operator</legend>{% for name, link in operators.items() %}<label><input type="radio" name="operator" value="{{ name }}" data-link="{{ link }}"{% if loop.first %} checked{% endif %}><span translate="no">{{ name }}</span></label>{% endfor %}</fieldset>
+            <label class="field">Indian mobile number<input type="tel" name="number" autocomplete="off" placeholder="98765 43210" value="{{ user.phone[3:] if user and user.country == 'IN' and user.phone else '' }}" required></label>
+            <div class="pair">
+                <label class="field">Plan price<span class="money"><input name="amount" inputmode="decimal" autocomplete="off" placeholder="299" required></span></label>
+                <label class="field">Lasts, in days<input type="number" name="days" min="1" max="400" placeholder="28" required></label>
+            </div>
+            <label class="field">Whose number? (optional)<input name="name" maxlength="40" autocomplete="off" placeholder="Mum"></label>
+            {{ ui.account_select(my_accounts(), last_account(), 'Paid from') }}
+            <a class="button button-light" id="operator-link" target="_blank" rel="noopener noreferrer" href="{{ operators.Jio }}">1. Open the operator's site</a>
+            <button class="button button-big">2. I've paid, log it</button>
+        </form>
+    </section>
+    {% if plans %}
+    <section class="panel"><h2>Your numbers</h2><ul class="rows">{% for plan in plans %}
+        <li><div><b>{{ plan.name }}</b><small>{{ plan.operator }} · {{ plan.number[:5] }} {{ plan.number[5:] }} · {{ plan.amount | rupees }}</small></div>
+            <strong>{% if plan.left < 0 %}Ended {{ plan.ends | short_date }}{% elif plan.left == 0 %}Ends today{% elif plan.left == 1 %}1 day left{% else %}{{ plan.left }} days left{% endif %}</strong>
+            <div class="row-actions"><button type="button" data-again='{{ {"number": plan.number, "operator": plan.operator, "amount": ui.plain(plan.amount) | string, "days": plan.days, "name": plan.name} | tojson }}'>Recharge again</button><form method="POST" action="{{ url_for('delete_recharge', id=plan.id) }}" data-confirm="Remove this number?">{{ csrf_field() }}<button>Remove</button></form></div></li>{% endfor %}</ul></section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/recharge.js') }}"></script>{% endblock %}

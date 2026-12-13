@@ -221,6 +221,7 @@
         $('checkout-id').textContent = id;
         $('checkout').showModal();
         showVerdict(amount);
+        askForPlace(current);
     });
 
     $('checkout-cancel').addEventListener('click', () => $('checkout').close());
@@ -229,6 +230,9 @@
         log.amount.value = current.amount.toFixed(2);
         log.category.value = current.category;
         log.note.value = [current.name, current.note].filter(Boolean).join(', ').slice(0, 80);
+        log.account.value = $('pay-account')?.value || '';
+        log.lat.value = current.place?.lat ?? '';
+        log.lng.value = current.place?.lng ?? '';
         $('log-form').submit();
     });
 

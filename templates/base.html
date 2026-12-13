@@ -8,12 +8,17 @@
     </ul>
 </details>
 {% endmacro -%}
+{% macro language_form(class) %}
+<form method="POST" action="{{ url_for('set_language') }}" class="{{ class }}" translate="no" aria-label="Language">{{ csrf_field() }}{% for code, name in languages.items() %}<button name="lang" value="{{ code }}" lang="{{ code }}" title="{{ name }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name if class != 'nav-lang' else {'en': 'EN', 'hi': 'हि', 'bn': 'বা'}[code] }}</button>{% endfor %}</form>
+{% endmacro -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Cashlume{% endblock %}</title>
+    {% if lang != 'en' %}<script src="{{ url_for('static', filename='js/lang-' ~ lang ~ '.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/i18n.js') }}"></script>{% endif %}
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/icon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +38,7 @@
                 {% if user %}
                 <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
                 {{ features_menu() }}
-                <a href="{{ url_for('profile') }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>Account</a>
+                <a href="{{ url_for('account') }}"{% if request.endpoint == 'account' %} aria-current="page"{% endif %}>Account</a>
                 <a class="nav-in-menu" href="{{ url_for('help_centre') }}"{% if request.endpoint == 'help_centre' %} aria-current="page"{% endif %}>Help</a>
                 <form class="nav-in-menu" method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button>Log out</button></form>
                 {% else %}
@@ -43,6 +48,7 @@
                 <a class="nav-in-menu" href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
                 <a href="{{ url_for('terms') }}" class="nav-terms"{% if request.endpoint == 'terms' %} aria-current="page"{% endif %}>Terms</a>
                 {% endif %}
+                {{ language_form('nav-lang') }}
             </div>
         </div>
     </nav>
@@ -70,28 +76,39 @@
                 <h2>Support</h2>
                 <a href="{{ url_for('help_centre') }}">Help centre</a>
                 <a href="{{ url_for('help_centre', _anchor='contact') }}">Contact us</a>
+                <a href="{{ url_for('feedback') }}">Give feedback</a>
                 <a href="{{ url_for('forgot_password') }}">Reset password</a>
             </nav>
-            <nav aria-label="Legal">
-                <h2>Legal</h2>
+            <nav aria-label="Company">
+                <h2>Company</h2>
+                <a href="{{ url_for('about') }}">About Cashlume</a>
                 <a href="{{ url_for('terms') }}">Terms and Conditions</a>
                 <a href="{{ url_for('privacy') }}">Privacy Policy</a>
-                <a href="{{ url_for('cookies') }}">Cookies</a>
+                <a href="{{ url_for('cookies') }}">Cookie policy</a>
+                <button type="button" data-cookie-settings>Cookie settings</button>
             </nav>
         </div>
+        {{ language_form('footer-lang') }}
         <div class="footer-end">
             <p>© {{ year }} Cashlume. All rights reserved.</p>
             <p>Cashlume is not a bank or a payment service, and isn't affiliated with NPCI, Google or any UPI app.</p>
         </div>
     </footer>
 
-    <section class="cookie-card" id="cookie-card" aria-labelledby="cookie-title" hidden>
+    <section class="cookie-card" id="cookie-card" role="dialog" aria-labelledby="cookie-title" tabindex="-1" hidden>
         <h2 id="cookie-title">Your cookie choice</h2>
-        <p>We need one cookie to keep you signed in. If you agree, Google can also suggest your account so you sign in with one tap. No ads, no tracking. <a href="{{ url_for('cookies') }}">See the details</a></p>
+        <p>We always need one cookie to keep you signed in. The others are optional, and off until you agree. No ads, no tracking. <a href="{{ url_for('cookies') }}">Cookie policy</a></p>
+        <form id="cookie-form" hidden>
+            <label><span><b>Necessary</b>Keeps you signed in and protects your forms.</span><input type="checkbox" class="switch" checked disabled></label>
+            <label><span><b>Preferences</b>Remembers your UPI ID so you don't retype it.</span><input type="checkbox" class="switch" name="preferences"></label>
+            <label><span><b>Google account suggestions</b>Lets Google offer to sign you in with one tap.</span><input type="checkbox" class="switch" name="google"></label>
+            <button class="cookie-save">Save my choices</button>
+        </form>
         <div>
-            <button type="button" data-cookies="necessary">Only necessary</button>
-            <button type="button" data-cookies="all">Allow both</button>
+            <button type="button" data-cookies="none">Only necessary</button>
+            <button type="button" data-cookies="all">Accept all</button>
         </div>
+        <button type="button" class="cookie-more" id="cookie-more" aria-expanded="false" aria-controls="cookie-form">Choose for myself</button>
     </section>
 
     {% if not user and config.GOOGLE_CLIENT_ID %}

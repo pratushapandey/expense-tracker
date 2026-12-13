@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block title %}Create account — Cashlume{% endblock %}
 
@@ -36,6 +37,7 @@
                            class="form-input" placeholder="nitish@example.com"
                            required>
                 </div>
+                {{ ui.mobile(countries, request.form.get('country', 'IN'), request.form.get('phone', ''), 'form-group', 'form-input') }}
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password"
@@ -56,3 +58,4 @@
 </section>
 
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/country.js') }}"></script>{% endblock %}

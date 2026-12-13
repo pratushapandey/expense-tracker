@@ -14,6 +14,12 @@
         ("Do I have to update my balance?", "Not each time. It moves as you add expenses and income. If it drifts from your bank, enter it again."),
         ("Does a savings goal move my money?", "No. It only keeps count of what you've put aside. The money stays in your bank."),
     ]),
+    ("Accounts and cards", [
+        ("How do I add a bank account or card?", "Open Accounts and cards, choose the type, then enter the bank, the last 4 digits and the balance. Never enter a full card number, CVV or PIN."),
+        ("How do the balances update?", "Choose the account when you log an expense, UPI payment or income, and its balance moves straight away. Pages you have open refresh within about 10 seconds."),
+        ("Why doesn't my balance match my bank?", "Cashlume isn't connected to your bank, so it only knows what you log. Press Set balance to correct it."),
+        ("I paid my card bill. Is that an expense?", "No, because the purchases were already counted. Use Moved money or paid a card bill, and both balances change."),
+    ]),
     ("Net worth, groups and reports", [
         ("How is my health score worked out?", "From up to five checks: how much income you keep, how many months your savings cover, your budget, your loan payments and overdue bills. Checks without data are left out. It isn't a credit score and nobody else sees it."),
         ("Can friends join my group?", "Yes. Open the group and share its invite link. They'll see that group only, never your own expenses. They can also stay as just a name."),
@@ -22,7 +28,8 @@
         ("Which statements can I import?", "CSV and Excel (.xlsx) files from most banks, and PDF statements from UPI apps. Layouts differ, so check the list before you save. If a PDF won't read, copy its text and paste it."),
     ]),
     ("Paying with UPI", [
-        ("Does Cashlume move my money?", "No. Cashlume prepares the payment and your own UPI app sends it, with your own PIN. We never see your PIN, card or bank details."),
+        ("Does Cashlume move my money?", "No. Cashlume prepares the payment and your own UPI app sends it, with your own PIN. We never see your PIN or full card details."),
+        ("Why does it ask for my location when I pay?", "To warn you if a payment is being made far from where you usually pay. Only a rough area is saved, and you can choose Pay without location."),
         ("I paid, but it isn't in my expenses.", "Cashlume can't see your bank, so it asks whether the payment went through. Press Yes, log it, or add the expense yourself."),
         ("My payment failed but money left my account.", "Contact your UPI app or bank with the transaction reference. The payment is between them and the person you paid, so we can't trace or refund it."),
         ("Why won't the scanner work?", "Scanning works in Chrome on Android, and needs permission to use your camera. On other phones, choose UPI ID and type it in."),
@@ -34,13 +41,14 @@
         ("I lost the phone with my sign-in codes.", "Use one of the recovery codes you saved when you turned on two-step sign-in. Each works once. Without them, email us from your account's address."),
         ("Someone may be in my account.", "Open Account, then Security, and freeze it. That signs out other devices and blocks changes. Then reset your password."),
         ("Can I sign in with Google?", "Yes, whenever the Google button is shown on the sign-in page. If your email already has a Cashlume password, we'll ask for it once to connect the two."),
+        ("Can you remind me about bills?", "Yes. Open Account, then Email alerts. You can hear about bills, recharges and card payments up to 2 days ahead, a low balance, and any single transaction above an amount you choose. It starts at ₹500."),
         ("How do I download my data?", "Open Download your data, choose the dates and category, and save the CSV file. It opens in Excel, Google Sheets or Numbers."),
         ("How do I delete my account?", "Open Account and choose Delete everything. Your expenses, bills and budget are removed straight away and can't be brought back."),
     ]),
     ("Privacy and cookies", [
         ("Who can see my expenses?", "They're tied to your account, and other users can't open them. We don't sell them or use them for advertising."),
         ("Is my camera recorded?", "No. The picture is read inside your browser to find a QR code. It isn't saved or sent to us."),
-        ("How do I change my cookie choice?", "Open Cookies at the bottom of any page and change the switch."),
+        ("How do I change my cookie choice?", "Press Cookie settings at the bottom of any page, change the switches and save."),
     ]),
 ] %}
 

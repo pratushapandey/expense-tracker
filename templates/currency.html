@@ -1,0 +1,30 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Currency converter — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage currency-stage">
+        <div class="flow">
+            <h1>What's that in rupees?</h1>
+            {% if rates %}
+            <div class="currency-in">
+                <label class="field">Amount<input id="foreign" inputmode="decimal" autocomplete="off" value="100"></label>
+                <label class="field">Currency<select id="code">{% for rate in rates %}<option value="{{ rate.code }}" data-rate="{{ rate.rupees }}">{{ rate.name }} ({{ rate.code }})</option>{% endfor %}</select></label>
+            </div>
+            <p class="currency-out" role="status"><strong id="rupees-out"></strong><span id="rate-line"></span></p>
+            <p class="ahead-hint">European Central Bank reference rate for {{ rates[0].day | short_date }}, updated on working days. Your bank or card adds its own margin.</p>
+            {% else %}<p>Rates aren't available right now. Please try again in a few minutes.</p>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('add_expense') }}" id="currency-form" class="ticket" data-needs-login="currency">
+            {{ csrf_field() }}
+            <h2>Log it as an expense</h2>
+            <label class="field">Amount in rupees<span class="money"><input name="amount" inputmode="decimal" autocomplete="off" required></span></label>
+            <label class="field">Category<select name="category">{% for name in categories %}<option{% if name == 'Travel' %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+            <label class="field">Note<input name="note" maxlength="80" autocomplete="off"></label>
+            {{ ui.account_select(my_accounts(), last_account(), 'Paid from') }}
+            <button class="button button-big">Log expense</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/currency.js') }}"></script>{% endblock %}

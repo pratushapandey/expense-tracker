@@ -24,6 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import budget
 import forecast as ahead
 import mailer
+from countries import countries, parse_mobile
 from database.db import close_db, get_db, init_db, seed_db
 
 CATEGORIES = {
@@ -42,25 +43,37 @@ FEATURES = {
     "safe-to-spend": {"name": "Safe to spend today", "about": "One number to check each morning", "page": "safe_to_spend"},
     "can-i-afford-it": {"name": "Can I afford it?", "about": "Check a price before you buy", "page": "afford"},
     "pay": {"name": "Pay with UPI", "about": "Scan, pay or get paid, and log it", "page": "pay"},
+    "bank-transfer": {"name": "Bank transfer", "about": "Account and IFSC, checked and logged", "page": "bank_transfer"},
+    "recharge": {"name": "Mobile recharge", "about": "Recharge, log it, know when it ends", "page": "recharge"},
     "add-expense": {"name": "Add an expense", "about": "Log cash, card or anything else", "page": "add_expense"},
+    "accounts": {"name": "Accounts and cards", "about": "Balances that move as you spend", "page": "accounts"},
     "income": {"name": "Income", "about": "Money in against money out", "page": "income"},
     "transactions": {"name": "All transactions", "about": "Search, tag and tidy up", "page": "transactions"},
     "goals": {"name": "Savings goals", "about": "Trips, gadgets and an emergency fund", "page": "goals"},
+    "pocket-money": {"name": "Pocket money", "about": "Allowances for children, week by week", "page": "pocket_money"},
     "bills": {"name": "Bills", "about": "See what's due and set it aside", "page": "bills"},
     "recurring": {"name": "Recurring payments", "about": "Subscriptions, price rises and repeats", "page": "recurring"},
     "forecast": {"name": "30-day forecast", "about": "See a shortage before it happens", "page": "forecast"},
     "insights": {"name": "Health score", "about": "Your habits, scored and explained", "page": "insights"},
     "net-worth": {"name": "Net worth and loans", "about": "What you own, owe and when it clears", "page": "worth"},
+    "cibil-score": {"name": "CIBIL score", "about": "Track it and see what helps", "page": "credit_score"},
     "future": {"name": "Future simulator", "about": "Small changes over many years", "page": "future"},
     "split": {"name": "Split with friends", "about": "A UPI code for each person's share", "page": "split"},
     "groups": {"name": "Groups and trips", "about": "Shared costs, budgets and settling up", "page": "groups"},
     "charts": {"name": "Spending charts", "about": "See where it went, for any dates", "page": "charts"},
     "budget": {"name": "Budget and limits", "about": "Cap the month or a single category", "page": "limits"},
+    "currency": {"name": "Currency converter", "about": "Today's rates, in rupees", "page": "currency"},
     "reports": {"name": "Reports", "about": "PDF and Excel, April to March", "page": "reports"},
     "import": {"name": "Import a statement", "about": "From your bank or UPI app", "page": "statement"},
     "export": {"name": "Download your data", "about": "Expenses and income as CSV files", "page": "export"},
 }
+LANGUAGES = {"en": "English", "hi": "हिन्दी", "bn": "বাংলা"}
+# Signed-in people without a mobile number can still reach these. Everything else asks for it first.
+NO_PHONE_NEEDED = {"static", "landing", "login", "register", "google_login", "logout", "account", "settings", "save_details", "set_language",
+                   "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze",
+                   "sign_out_device", "stop_reminders", "forgot_password", "reset_password"}
 INDIA = timezone(timedelta(hours=5, minutes=30))
+ACCOUNT_KINDS = ("Bank account", "Credit card")
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
 
 
@@ -97,6 +110,7 @@ app.config.update(
     COMPANY_ADDRESS=os.environ.get("COMPANY_ADDRESS") or "[Registered address]",
     COMPANY_CITY=os.environ.get("COMPANY_CITY") or "[City, State]",
     GRIEVANCE_OFFICER=os.environ.get("GRIEVANCE_OFFICER") or "[Grievance Officer name]",
+    AI_ENABLED=os.environ.get("AI_ENABLED", "").strip().lower() in ("1", "yes", "true", "on"),
     MAX_CONTENT_LENGTH=64 * 1024,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_HTTPONLY=True,
@@ -105,6 +119,8 @@ if app.config["SITE_URL"].startswith("https://"):
     # Online, the host's proxy handles https and passes the visitor's details along.
     app.config.update(SESSION_COOKIE_SECURE=True, TRUSTED_HOSTS=[urlsplit(app.config["SITE_URL"]).hostname])
     app.wsgi_app = ProxyFix(app.wsgi_app)
+if app.config["AI_ENABLED"]:
+    FEATURES["assistant"] = {"name": "Money assistant", "about": "Ask about your own spending", "page": "assistant"}
 app.teardown_appcontext(close_db)
 with app.app_context():
     init_db()
@@ -152,6 +168,20 @@ def parse_amount(text):
     return paise if 0 < paise <= MAX_AMOUNT else None
 
 
+def parse_phone(text):
+    """An Indian mobile number as ten digits, or None. A +91 or 0 in front is fine."""
+    digits = re.sub(r"^(\+?91|0)(?=\d{10}$)", "", re.sub(r"[\s()-]", "", text or ""))
+    return digits if re.fullmatch(r"[6-9]\d{9}", digits, re.ASCII) else None
+
+
+def optional_threshold(text):
+    """(amount, valid) for a box that may be left empty."""
+    if not (text or "").strip():
+        return None, True
+    amount = parse_amount(text)
+    return amount, amount is not None
+
+
 def parse_date(text):
     try:
         return date.fromisoformat(text or "")
@@ -173,9 +203,19 @@ def template_helpers():
         "google_nonce": google_nonce,
         "categories": categories(),
         "features": FEATURES,
+        "languages": LANGUAGES,
+        "lang": language(),
+        "my_accounts": user_accounts,
+        "last_account": last_account,
         "csrf_token": csrf_token,
         "csrf_field": lambda: Markup('<input type="hidden" name="csrf_token" value="{}">').format(csrf_token()),
     }
+
+
+def language():
+    """The signed-in person's choice, or this browser's."""
+    chosen = (g.user["lang"] if g.get("user") else None) or session.get("lang")
+    return chosen if chosen in LANGUAGES else "en"
 
 
 @app.before_request
@@ -190,6 +230,8 @@ def load_user():
             g.user = user
     if g.user and request.endpoint in ("statement", "save_import"):
         request.max_content_length = 6 * 1024 * 1024  # statements are larger than any other form
+    if g.user and request.endpoint == "scan_receipt":
+        request.max_content_length = 4 * 1024 * 1024
     if request.method == "POST":
         sent = request.form.get("csrf_token", "")
         if not secrets.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
@@ -198,6 +240,11 @@ def load_user():
             and request.endpoint not in ("freeze", "logout", "sign_out_device"):
         flash("Your account is frozen, so nothing was changed. Unfreeze it here first.", "error")
         return redirect(url_for("security"))
+    if g.user and not g.user["phone"] and request.endpoint not in NO_PHONE_NEEDED and request.endpoint:
+        if request.method == "GET":
+            session["heading"] = request.full_path.rstrip("?")
+        flash("Add your mobile number to start using Cashlume.", "error")
+        return redirect(url_for("account"))
 
 
 DOWNLOADS = ("export_expenses", "export_income", "report_xlsx")
@@ -246,6 +293,7 @@ def ask_to_sign_in():
             "charts": "charts", "limits": "budget", "export_expenses": "export",
             "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals",
             "set_balance": "forecast", "start_challenge": "insights", "add_holding": "net-worth",
+            "add_account": "accounts", "move_money": "accounts", "add_recharge": "recharge", "add_pocket": "pocket-money", "add_score": "cibil-score", "ask": "assistant", "allow_assistant": "assistant",
             "add_group": "groups", "report_xlsx": "reports"}.get(request.endpoint)
     return redirect(url_for("login", feature=slug))
 
@@ -284,8 +332,10 @@ def fingerprint(user):
 
 def sign_in(new_id):
     user = get_db().execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone()
-    joining = session.get("joining")
+    joining, lang = session.get("joining"), session.get("lang")
     session.clear()
+    if lang:
+        session["lang"] = lang
     if joining:
         session["joining"] = joining
     session["user_id"] = new_id
@@ -366,7 +416,7 @@ def categories():
 
 def own_row(table, row_id):
     """Fetch a row that belongs to the signed-in person, or stop with a 404."""
-    assert table in ("expenses", "bills", "income", "goals", "holdings", "challenges")
+    assert table in ("expenses", "bills", "income", "goals", "holdings", "challenges", "transfers", "recharges", "pockets")
     row = get_db().execute(f"SELECT * FROM {table} WHERE id = ? AND user_id = ?", (row_id, g.user["id"])).fetchone()
     return row or abort(404)
 
@@ -438,25 +488,28 @@ def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()[:80]
         email = request.form.get("email", "").strip()
-        password = request.form.get("password", "")
+        password, country = request.form.get("password", ""), request.form.get("country")
+        phone = parse_mobile(request.form.get("phone"), country)
         if not name:
             error = "Enter your name."
         elif len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             error = "Enter a valid email address."
+        elif not phone:
+            error = "Enter a mobile number that matches the country you chose."
         elif not 8 <= len(password) <= 200:
             error = "Use a password with at least 8 characters."
         else:
             try:
                 with get_db() as db:
                     new_id = db.execute(
-                        "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-                        (name, email, generate_password_hash(password))).lastrowid
+                        "INSERT INTO users (name, email, country, phone, password_hash, lang) VALUES (?, ?, ?, ?, ?, ?)",
+                        (name, email, country, phone, generate_password_hash(password), session.get("lang"))).lastrowid
             except sqlite3.IntegrityError:
                 error = "That email already has an account. Sign in instead."
             else:
                 sign_in(new_id)
                 return after_sign_in()
-    return render_template("register.html", error=error, wanted=wanted_feature()), 400 if error else 200
+    return render_template("register.html", error=error, countries=countries(), wanted=wanted_feature()), 400 if error else 200
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -585,12 +638,6 @@ def logout():
     return redirect(url_for("landing"))
 
 
-@app.route("/profile")
-@login_required
-def profile():
-    return render_template("profile.html", has_password=not g.user["password_hash"].startswith(NO_PASSWORD))
-
-
 @app.route("/account/delete", methods=["POST"])
 @login_required
 def delete_account():
@@ -600,7 +647,7 @@ def delete_account():
         sure = check_password_hash(g.user["password_hash"], request.form.get("password", ""))
     if not sure:
         flash("That doesn't match, so nothing was deleted.", "error")
-        return redirect(url_for("profile"))
+        return redirect(url_for("account"))
     with get_db() as db:
         db.execute("DELETE FROM users WHERE id = ?", (g.user["id"],))
         # Groups stay for the other people in them, but not when nobody is left.
@@ -801,26 +848,29 @@ def add_expense():
         category = request.args.get("category")
         return render_template("add.html", today=date.today(), yesterday=date.today() - timedelta(days=1),
                                amount=parse_amount(request.args.get("amount")), recent=recent_expenses(),
-                               chosen=category if category in categories() else "Food")
+                               chosen=category if category in categories() else "Food", note=request.args.get("note", "")[:80])
     if g.user is None:
         return ask_to_sign_in()
     values, error = read_expense()
-    source = "upi" if request.form.get("source") == "upi" else "manual"
+    source = request.form.get("source")
+    source = source if source in ("upi", "bank") else "manual"
     if error:
         flash(error, "error")
     else:
-        row = {**values, "user_id": g.user["id"], "source": source}
+        lat, lng = read_place() if source != "manual" else (None, None)
+        row = {**values, "user_id": g.user["id"], "source": source, "account": chosen_account(), "lat": lat, "lng": lng}
         with get_db() as db:
             repeat = db.execute(
                 """SELECT 1 FROM expenses WHERE user_id = :user_id AND amount = :amount AND category = :category
                    AND date = :date AND note = :note""", row).fetchone()
             db.execute(
-                """INSERT INTO expenses (user_id, amount, category, date, note, tags, source)
-                   VALUES (:user_id, :amount, :category, :date, :note, :tags, :source)""", row)
+                """INSERT INTO expenses (user_id, amount, category, date, note, tags, source, account_id, lat, lng)
+                   VALUES (:user_id, :amount, :category, :date, :note, :tags, :source, :account, :lat, :lng)""", row)
         flash(f"{rupees(values['amount'])} added to {values['category']}.")
+        reminder_pages.alert(values["amount"], values["note"] or values["category"])
         if repeat:
             flash("You already had one exactly like it. If it's a repeat, delete it in All transactions.", "error")
-    return redirect(url_for("pay" if source == "upi" else "add_expense"))
+    return redirect(url_for({"upi": "pay", "bank": "bank_transfer"}.get(source, "add_expense")))
 
 
 @app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
@@ -832,7 +882,8 @@ def edit_expense(id):
         if not error:
             with get_db() as db:
                 db.execute("UPDATE expenses SET amount = :amount, category = :category, date = :date, note = :note, "
-                           "tags = :tags WHERE id = :id", {**values, "id": id})
+                           "tags = :tags, moves_account = CASE WHEN account_id IS :account THEN moves_account ELSE 1 END, "
+                           "account_id = :account WHERE id = :id", {**values, "id": id, "account": chosen_account()})
             flash("Expense updated.")
             return redirect(url_for("transactions"))
     return render_template("edit_expense.html", expense=expense, error=error, today=date.today()), 400 if error else 200
@@ -882,6 +933,7 @@ def split():
             db.execute("INSERT INTO expenses (user_id, amount, category, date, note) VALUES (?, ?, ?, ?, ?)",
                        (g.user["id"], share, values["category"], values["date"], note))
     flash(f"Saved. Your share is {rupees(share)}.")
+    reminder_pages.alert(share, note)
     return redirect(url_for("split"))
 
 
@@ -922,6 +974,7 @@ def pay_bill(id):
                           VALUES (?, ?, 'Bills', ?, ?, 1, ?)""",
                        (g.user["id"], bill["amount"], date.today().isoformat(), bill["name"], id))
         flash(f"{bill['name']} marked as paid.")
+        reminder_pages.alert(bill["amount"], bill["name"])
     return redirect(url_for("bills"))
 
 
@@ -1032,6 +1085,44 @@ def current_balance():
         f"SELECT COALESCE(SUM(amount), 0) FROM {table} WHERE user_id = ? AND since_balance AND date >= ?",
         (g.user["id"], g.user["balance_date"])).fetchone()[0] for table in ("income", "expenses")]
     return g.user["balance"] + moved[0] - moved[1]
+
+
+def with_live_values(rows):
+    """Each account's typed balance, moved by everything logged against it since. A card's value is what is owed."""
+    moved = dict(get_db().execute(
+        """SELECT h.id, SUM(m.amount) FROM (
+               SELECT account_id AS id, -amount AS amount, date FROM expenses WHERE user_id = :me AND moves_account AND account_id
+               UNION ALL SELECT account_id, amount, date FROM income WHERE user_id = :me AND moves_account AND account_id
+               UNION ALL SELECT from_id, -amount, date FROM transfers WHERE user_id = :me AND moves_from
+               UNION ALL SELECT to_id, amount, date FROM transfers WHERE user_id = :me AND moves_to
+           ) m JOIN holdings h ON h.id = m.id WHERE m.date >= h.value_date GROUP BY h.id""", {"me": user_id()}).fetchall())
+    return [{**row, "value": row["value"] + moved.get(row["id"], 0) * (-1 if row["kind"] == "Credit card" else 1)} for row in rows]
+
+
+def user_accounts():
+    """The signed-in person's bank accounts and cards, with live balances."""
+    return with_live_values(get_db().execute(
+        f"SELECT * FROM holdings WHERE user_id = ? AND kind IN {ACCOUNT_KINDS} ORDER BY kind, id", (user_id(),)).fetchall())
+
+
+def last_account():
+    """The account used for the newest expense, so the next one starts with the same choice."""
+    row = get_db().execute("SELECT account_id FROM expenses WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id(),)).fetchone()
+    return row and row["account_id"]
+
+
+def chosen_account(field="account"):
+    """The account picked in a form, if it is one of theirs."""
+    picked = request.form.get(field, type=int)
+    return picked if picked in [item["id"] for item in user_accounts()] else None
+
+
+def read_place():
+    """A location rounded to about a kilometre, or (None, None)."""
+    lat, lng = (request.form.get(name, type=float) for name in ("lat", "lng"))
+    if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None, None
+    return round(lat, 2), round(lng, 2)
 
 
 def expected_income(today):
@@ -1152,9 +1243,11 @@ def add_income():
         flash(error, "error")
     else:
         with get_db() as db:
-            db.execute("INSERT INTO income (user_id, amount, source, date, note) "
-                       "VALUES (:user_id, :amount, :source, :date, :note)", {**values, "user_id": g.user["id"]})
+            db.execute("INSERT INTO income (user_id, amount, source, date, note, account_id) "
+                       "VALUES (:user_id, :amount, :source, :date, :note, :account)",
+                       {**values, "user_id": g.user["id"], "account": chosen_account()})
         flash(f"{rupees(values['amount'])} added from {values['source']}.")
+        reminder_pages.alert(values["amount"], values["note"] or values["source"], "Money in")
     return redirect(url_for("income"))
 
 
@@ -1347,10 +1440,18 @@ def csv_file(filename, header, rows):
 # More pages live in their own files. They import from here, so this module has to be known as "app"
 # even when it was started with "python3 app.py".
 sys.modules.setdefault("app", sys.modules[__name__])
+import account_pages  # noqa: E402, F401
+import assistant_pages  # noqa: E402, F401
+import currency_pages  # noqa: E402, F401
 import data_pages  # noqa: E402, F401
 import group_pages  # noqa: E402, F401
 import money_pages as money  # noqa: E402
+import pocket_pages  # noqa: E402, F401
+import reminder_pages  # noqa: E402
+import score_pages  # noqa: E402, F401
 import security_pages  # noqa: E402, F401
+import settings_pages  # noqa: E402, F401
+import transfer_pages  # noqa: E402, F401
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

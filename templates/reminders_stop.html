@@ -1,0 +1,11 @@
+{% extends "feature.html" %}
+{% block title %}Turn off reminders — Cashlume{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+    <section class="panel">
+        {% if done %}<h1>Reminders are off</h1><p>You can turn them on again on your Account page.</p>
+        {% else %}<h1>Turn off reminder emails?</h1>
+        <form method="POST"><p>You'll still get password resets and new sign-in alerts.</p>{{ csrf_field() }}<button class="button">Turn them off</button></form>{% endif %}
+    </section>
+</div>
+{% endblock %}

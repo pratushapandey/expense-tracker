@@ -1,9 +1,11 @@
 // Sign in with Google. Google's own script has to be used here: it is what finds the accounts on this device.
 // It loads on the sign-in pages, where its button is, and elsewhere only if the person agreed to it.
+let googleStarted = false;
 function startGoogle() {
     const slot = document.getElementById('google-button');
-    const suggest = cookieChoice() === 'all';
-    if (!slot && !suggest) return;
+    const suggest = allowsCookies('google');
+    if (googleStarted || (!slot && !suggest)) return;
+    googleStarted = true;
 
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
@@ -19,7 +21,7 @@ function startGoogle() {
             },
         });
         if (slot) google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', text: 'continue_with', width: Math.min(400, slot.clientWidth) });
-        if (suggest) google.accounts.id.prompt(); // the "Continue as ..." card
+        if (allowsCookies('google')) google.accounts.id.prompt(); // the "Continue as ..." card
     };
     script.onerror = () => { if (slot) slot.textContent = "Google sign-in couldn't load. Use your email instead."; };
     document.head.append(script);

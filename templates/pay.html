@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 
 {% block title %}Pay with UPI — Cashlume{% endblock %}
 
@@ -51,6 +52,9 @@
                     <label><input type="radio" name="category" value="Travel"><span>Travel</span></label>
                     <label><input type="radio" name="category" value="Bills"><span>Bills</span></label>
                 </fieldset>
+                {% set mine = my_accounts() %}
+                {% if mine %}{% set used = last_account() %}<label for="pay-account">Paid from</label>
+                <select class="form-input" id="pay-account"><option value="">Not linked to an account</option>{% for a in mine %}<option value="{{ a.id }}"{% if a.id == used %} selected{% endif %}>{{ a.name }}{% if a.last4 %} ••{{ a.last4 }}{% endif %}</option>{% endfor %}</select>{% endif %}
                 <label for="pay-note">Note (optional)</label>
                 <input class="form-input" id="pay-note" maxlength="50" autocomplete="off">
                 <p class="pay-error" id="pay-error" role="alert" hidden></p>
@@ -81,16 +85,16 @@
             {% if recent %}
             <ul class="history-list">
                 {% for p in recent %}
-                <li><i style="background:{{ categories[p.category] }}"></i><div><b>{{ p.note or p.category }}</b><small>{{ p.category }} · {{ p.date | short_date }}</small></div><strong>{{ p.amount | rupees }}</strong></li>
+                <li><i style="background:{{ categories[p.category] }}"></i><div><b>{{ p.note or p.category }}</b><small>{{ p.category }} · {{ p.date | short_date }}{% if p.lat is not none %} · location checked{% endif %}</small></div><strong>{{ p.amount | rupees }}</strong></li>
                 {% endfor %}
             </ul>
             {% else %}
             <p class="history-empty">Nothing here yet. Payments you confirm will join your expenses.</p>
             {% endif %}
-            <p class="pay-small">Cashlume never sees your UPI PIN or bank details.</p>
+            <p class="pay-small">Cashlume never sees your UPI PIN or connects to your bank.</p>
             <form method="POST" action="{{ url_for('add_expense') }}" id="log-form" hidden>
                 {{ csrf_field() }}
-                <input type="hidden" name="source" value="upi"><input type="hidden" name="amount"><input type="hidden" name="category"><input type="hidden" name="note">
+                <input type="hidden" name="source" value="upi"><input type="hidden" name="amount"><input type="hidden" name="category"><input type="hidden" name="note"><input type="hidden" name="account"><input type="hidden" name="lat"><input type="hidden" name="lng">
             </form>
         </section>
     </div>
@@ -100,6 +104,9 @@
     <h2 id="checkout-title">Paying <span id="checkout-name"></span></h2>
     <p class="checkout-id" id="checkout-id"></p>
     <strong class="checkout-amount" id="checkout-amount"></strong>
+    {{ ui.place_step() }}
+    <div id="pay-step" hidden>
+    <p class="checkout-verdict" id="checkout-place" role="status" hidden></p>
     <p class="checkout-verdict" id="checkout-verdict" role="status" hidden></p>
     <a class="pay-button checkout-app" id="checkout-app">Open my UPI app</a>
     <canvas id="checkout-qr" role="img" aria-label="QR code for this payment"></canvas>
@@ -109,11 +116,13 @@
         <button type="button" class="pay-button pay-button-light" id="checkout-cancel">No, go back</button>
         <button type="button" class="pay-button" id="checkout-done">Yes, log it</button>
     </div>
+    </div>
 </dialog>
 
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/qr.js') }}"></script>
+<script src="{{ url_for('static', filename='js/place.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pay.js') }}"></script>
 {% endblock %}

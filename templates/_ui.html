@@ -15,6 +15,13 @@
 {# Paise as plain text for an input: 125050 becomes 1250.50 #}
 {% macro plain(paise) %}{% if paise %}{{ paise // 100 if paise % 100 == 0 else '%.2f' | format(paise / 100) }}{% endif %}{% endmacro %}
 
+{# Nothing is shown until there is an account to choose. #}
+{% macro account_select(accounts, chosen, label, id='') %}
+{% if accounts %}
+<label class="field">{{ label }}<select name="account"{% if id %} id="{{ id }}"{% endif %}><option value="">Not linked to an account</option>{% for a in accounts %}<option value="{{ a.id }}"{% if a.id == chosen %} selected{% endif %}>{{ a.name }}{% if a.last4 %} ••{{ a.last4 }}{% endif %}</option>{% endfor %}</select></label>
+{% endif %}
+{% endmacro %}
+
 {% macro category_tiles(categories, chosen) %}
 <fieldset class="tiles">
     <legend>Category</legend>
@@ -22,4 +29,33 @@
     <label style="--c:{{ color }}"><input type="radio" name="category" value="{{ name }}"{% if name == chosen %} checked{% endif %}><span>{{ icon(name) }}{{ name }}</span></label>
     {% endfor %}
 </fieldset>
+{% endmacro %}
+
+{% macro face(item) %}
+<div class="bank-card{% if item.kind == "Credit card" %} is-credit{% endif %}" data-tone="{{ (item.bank or item.name) | length % 4 }}">
+    <p><b>{{ item.bank or item.name }}</b><span>{{ 'Credit card' if item.kind == "Credit card" else 'Bank account' }}</span></p>
+    <i class="chip" aria-hidden="true"></i>
+    <p class="bank-digits">{% if item.last4 %}<span aria-hidden="true">••••</span> <span class="sr-only">Ending in</span>{{ item.last4 }}{% else %}{{ item.name }}{% endif %}</p>
+    <p class="bank-foot"><span>{{ item.name }}</span><span><small>{{ 'You owe' if item.kind == "Credit card" else 'Balance' }}</small><strong data-live="{{ item.id or '' }}">{{ item.value | rupees }}</strong></span></p>
+</div>
+{% endmacro %}
+
+{# The location question before a payment. place.js runs it. #}
+{% macro place_step() %}
+<div id="place-step" data-url="{{ url_for('check_place') }}">
+        <svg class="place-pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <h3 id="place-title">Turn on location for this payment</h3>
+        <p id="place-about" role="status"></p>
+        <button type="button" class="pay-button" id="place-on">Turn on location</button>
+        <button type="button" class="pay-button pay-button-light" id="place-skip">Pay without location</button>
+    </div>
+{% endmacro %}
+
+{# Country, then a mobile number beside its calling code. country.js keeps the two in step. #}
+{% macro mobile(countries, country, number, group='field', input='', focus=False) %}
+{% set chosen = countries | selectattr('code', 'equalto', country) | first | default(countries | selectattr('code', 'equalto', 'IN') | first) %}
+<div class="{{ group }}"><label for="country">Country</label>
+    <select id="country" name="country" class="{{ input }}" autocomplete="country" required>{% for c in countries %}<option value="{{ c.code }}" data-dial="{{ c.dial }}" data-example="{{ c.example }}" translate="no"{% if c.code == chosen.code %} selected{% endif %}>{{ c.name }} ({{ c.dial }})</option>{% endfor %}</select></div>
+<div class="{{ group }}"><label for="phone">Mobile number</label>
+    <div class="dial-box"><span id="dial" aria-hidden="true">{{ chosen.dial }}</span><input type="tel" id="phone" name="phone" class="{{ input }}" autocomplete="tel-national" maxlength="25" placeholder="{{ chosen.example }}" value="{{ number }}" required{% if focus %} autofocus{% endif %}></div></div>
 {% endmacro %}

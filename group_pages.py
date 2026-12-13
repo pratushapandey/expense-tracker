@@ -6,6 +6,7 @@ from datetime import date
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
 from app import app, categories, login_required, parse_amount, parse_date, rupees, user_id
+import reminder_pages
 from database.db import get_db
 
 KINDS = {"Trip": "Total budget", "Home": "Monthly budget", "Friends": "Total budget"}
@@ -138,6 +139,8 @@ def add_group_expense(id):
             db.execute("INSERT INTO expenses (user_id, amount, category, date, note) VALUES (?, ?, ?, ?, ?)",
                        (g.user["id"], mine, category if category in categories() else "Other", day.isoformat(), f"{note or 'Shared expense'} ({row['name']})"))
     flash(f"Added. Your share is {rupees(mine)}.")
+    if request.form.get("log") and mine:
+        reminder_pages.alert(mine, note or "Shared expense")
     return redirect(url_for("group", id=id))
 
 

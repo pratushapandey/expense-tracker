@@ -1,0 +1,15 @@
+Hi {{ name }},
+
+A transaction above {{ over | rupees }} was just logged in your Cashlume account.
+
+{{ what }}: {{ amount | rupees }}
+For: {{ about }}
+Time: {{ when }}
+
+See it here: {{ link }}
+
+If this wasn't you, sign in, open Security and freeze your account. This alert covers what is logged in Cashlume, not your bank's own transactions.
+
+Turn off alert emails: {{ stop }}
+
+Cashlume

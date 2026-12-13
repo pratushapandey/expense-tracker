@@ -20,6 +20,16 @@ Numbers refer to the 283-item feature list.
 - **Groups:** custom splits, trips, shared and family budgets, invites, settling up (223, 224, 228–230, 232, 233, 236).
 - **Reports:** PDF, Excel, April to March year, tax and GST tags (131, 132, 248, 251, 252).
 - **Statement import:** CSV, Excel, PDF or pasted text, with review and repeat check (15, 22, 241–243).
+- **Accounts and cards:** bank accounts and credit cards with live balances as payments are logged, card limits and due dates, transfers between own accounts (part of 18, 137).
+- **Location check:** asked on each UPI payment, with a warning when it's far from earlier ones (194, 207).
+- **Account and settings:** name, email, country and required mobile number, with language, security, cookies, feedback and About under Settings. The number isn't verified yet (see Mobile OTP).
+- **Languages:** English, Hindi and Bengali. The legal pages and emails are in English.
+- **Single transaction alerts:** an email for anything logged above ₹500, or another amount.
+- **Bank transfer and mobile recharge:** prepared and logged here, completed in the person's bank app or on the operator's site.
+- **Pocket money, CIBIL score history (typed in), About and Feedback.**
+- **Currency:** daily European Central Bank rates (235).
+- **Email reminders:** bills, card payments and low balance (part of 254–265). Needs the email settings.
+- **Money assistant and receipt scanning** (part of 32–48 and 105–118): built and tested without the live service. Needs an Anthropic account, charged by use.
 - **Security:** two-step sign-in, passkeys, devices, new-device email, freeze, activity log (3, 4, 7–9, 199, 208, 209, 217).
 
 ## Next, with no outside accounts needed
@@ -29,16 +39,15 @@ Numbers refer to the 283-item feature list.
 - Trip costs in other currencies with a rate typed by hand (234).
 
 ## Needs a paid service
-- **AI assistant, summaries and voice** (32–48, 130, 162): an AI provider key, charged by use.
-- **Receipt scanning** (105–118): an OCR or AI service, plus private file storage.
 - **Mobile OTP** (part of 2): an SMS provider, and sender registration in India.
-- **Reminders by email or push** (254–265): email settings and a scheduled job on the host.
-- **Live exchange rates** (235): a rates provider.
+- **Push notifications** (part of 254–265): the site online over https.
 
 ## Needs a licence or a regulated partner
 Code alone can't provide these legally.
 - **Wallet, adding and withdrawing money** (175–177, 183, 184): an RBI authorisation for prepaid payment instruments, or a licensed partner.
 - **Paying inside Cashlume with a UPI PIN** (178–181, 197): NPCI approval through a sponsor bank.
 - **Automatic bank data** (18, 250, 270, 271): the Account Aggregator network, open to regulated firms or through a partner.
+- **Recharging inside Cashlume:** an agreement with a recharge provider, and a payment company to collect the money.
+- **Fetching a CIBIL score:** an agreement with TransUnion CIBIL or an authorised partner, and the person's consent each time.
 - **Storing cards** (187): tokenisation through a PCI DSS compliant payment company.
 - **Compliance sign-off and penetration tests** (278–283): qualified professionals.

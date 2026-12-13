@@ -3,21 +3,34 @@ import json
 import re
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
+import anthropic
+import httpx2
 import pytest
 from flask import url_for
 
 import app as site
 import budget
+import countries
+import currency_pages
 import forecast
 import insights as maths
 import mailer
+import reminder_pages
 import security_pages
 import statements
 import xlsx
 from app import FEATURES, app, parse_amount, rupees
 from group_pages import equal_shares, settle
 from database.db import get_db, init_db
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    def no_network():
+        raise OSError("Tests don't use the network")
+    monkeypatch.setattr(currency_pages, "download", no_network)
 
 
 @pytest.fixture
@@ -37,7 +50,7 @@ def post(client, url, **data):
 
 
 def join(client, email="asha@example.com"):
-    return post(client, "/register", name="Asha", email=email, password="long-password")
+    return post(client, "/register", country="IN", phone="9876543210", name="Asha", email=email, password="long-password")
 
 
 def rows(sql):
@@ -81,7 +94,7 @@ def test_duplicate_email_and_short_password(client):
     join(client)
     post(client, "/logout")
     assert b"already has an account" in join(client, "Asha@Example.com").data
-    assert b"at least 8" in post(client, "/register", name="B", email="b@example.com", password="short").data
+    assert b"at least 8" in post(client, "/register", country="IN", phone="9876543210", name="B", email="b@example.com", password="short").data
 
 
 def test_posts_need_a_csrf_token(client):
@@ -220,7 +233,7 @@ def test_guests_can_open_features_and_return_after_signing_in(client, slug):
     assert f'data-needs-login="{slug}"'.encode() in page.data or slug == "recurring" and b"feature=recurring" in page.data
     page = client.get(f"/login?feature={slug}").data.decode()
     assert "Sign in to continue" in page and f"/register?feature={slug}" in page
-    assert post_only(client, f"/register?feature={slug}", name="A", email="a@example.com",
+    assert post_only(client, f"/register?feature={slug}", country="IN", phone="9876543210", name="A", email="a@example.com",
                      password="long-password").location == url
     assert b"data-guest" not in client.get(url).data
     post(client, "/logout")
@@ -256,7 +269,7 @@ def post_only(client, url, **data):
 
 
 def test_unknown_feature_cannot_redirect_elsewhere(client):
-    assert post_only(client, "/register?feature=//evil.example", name="A", email="a@example.com",
+    assert post_only(client, "/register?feature=//evil.example", country="IN", phone="9876543210", name="A", email="a@example.com",
                      password="long-password").location == "/dashboard"
 
 
@@ -286,7 +299,7 @@ def test_download_can_be_filtered(client):
 
 
 @pytest.mark.parametrize("url", ["/dashboard", "/safe-to-spend", "/can-i-afford-it?amount=50", "/pay", "/bills", "/split",
-                                 "/charts", "/budget", "/export", "/income", "/transactions", "/goals", "/expenses/add?amount=99.5&category=Travel", "/profile"])
+                                 "/charts", "/budget", "/export", "/income", "/transactions", "/goals", "/expenses/add?amount=99.5&category=Travel", "/account"])
 def test_pages_with_and_without_data(client, url):
     join(client)
     assert client.get(url).status_code == 200
@@ -1026,3 +1039,424 @@ def test_bad_passkeys_are_refused(client):
     for text in ("", "{}", "[]", '{"id": "x"}', "null"):
         assert post(client, "/security/passkey/add", credential=text).status_code == 400
         assert post(client, "/login/passkey", credential=text).status_code == 400
+
+
+# ---- Accounts and cards ----
+
+def live(client):
+    return {item["id"]: item["value"] for item in client.get("/accounts/live").json["items"]}
+
+
+def two_accounts(client):
+    join(client)
+    post(client, "/accounts/add", kind="Bank account", bank="HDFC Bank", last4="4821", value="10000")
+    post(client, "/accounts/add", kind="Credit card", bank="ICICI Bank", last4="7730", value="2000", credit_limit="50000", due_day="18")
+
+
+def test_account_balances_follow_what_is_logged(client):
+    two_accounts(client)
+    assert live(client) == {1: 1000000, 2: 200000}
+    post(client, "/expenses/add", amount="500", category="Food", account="1")
+    post(client, "/expenses/add", amount="300", category="Food", account="2", source="upi")
+    post(client, "/income/add", amount="1000", source="Salary", account="1")
+    assert live(client) == {1: 1050000, 2: 230000}
+    post(client, "/accounts/move", **{"from": "1", "to": "2", "amount": "2300"})
+    assert live(client) == {1: 820000, 2: 0}
+    assert len(rows("SELECT * FROM expenses")) == 2  # paying the card isn't spending
+    assert "₹8,200" in client.get("/accounts").data.decode() and "₹8,200" in client.get("/net-worth").data.decode()
+    post(client, "/expenses/1/edit", amount="700", category="Food", date=date.today().isoformat(), account="1")
+    assert live(client)[1] == 800000
+    post(client, "/expenses/1/delete")
+    post(client, "/accounts/move/1/delete")
+    assert live(client) == {1: 1100000, 2: 230000}
+
+
+def test_setting_a_balance_absorbs_what_was_logged(client):
+    two_accounts(client)
+    post(client, "/expenses/add", amount="500", category="Food", account="1")
+    post(client, "/net-worth/1/update", value="9000", back="accounts")
+    assert live(client)[1] == 900000
+    post(client, "/expenses/1/delete")
+    assert live(client)[1] == 900000
+    post(client, "/expenses/add", amount="100", category="Food", account="1", date=(date.today() - timedelta(days=3)).isoformat())
+    assert live(client)[1] == 900000  # from before the balance was typed, so it's already in it
+    post(client, "/expenses/add", amount="100", category="Food", account="1")
+    assert live(client)[1] == 890000
+
+
+def test_full_card_numbers_are_refused(client):
+    join(client)
+    for wrong in ({"last4": "4111111111111111"}, {"name": "4111 1111 1111 1111"}, {"last4": "12"}, {"due_day": "40"}, {"value": ""}, {"kind": "Gold"}):
+        post(client, "/accounts/add", **{"kind": "Credit card", "bank": "ICICI Bank", "value": "100", **wrong})
+    assert rows("SELECT * FROM holdings") == []
+
+
+def test_accounts_stay_private(client):
+    two_accounts(client)
+    post(client, "/expenses/add", amount="500", category="Food", account="1")
+    post(client, "/logout")
+    join(client, "ravi@example.com")
+    post(client, "/expenses/add", amount="10", category="Food", account="1")
+    assert rows("SELECT account_id FROM expenses WHERE user_id = 2") == [{"account_id": None}]
+    assert live(client) == {} and b"HDFC Bank</b>" not in client.get("/accounts").data
+    post(client, "/accounts/move", **{"from": "1", "to": "2", "amount": "5"})
+    assert rows("SELECT * FROM transfers") == []
+
+
+def test_removing_an_account_keeps_its_expenses(client):
+    two_accounts(client)
+    post(client, "/expenses/add", amount="500", category="Food", account="1")
+    post(client, "/net-worth/1/delete", back="accounts")
+    assert rows("SELECT amount, account_id FROM expenses") == [{"amount": 50000, "account_id": None}]
+
+
+def test_imported_rows_can_join_an_account(client):
+    two_accounts(client)
+    row = {"date": date.today().isoformat(), "amount": 2500, "kind": "out", "name": "Tea", "group": "Food"}
+    post(client, "/import/save", picked=json.dumps([row]), account="1")
+    assert live(client)[1] == 997500
+
+
+def test_older_databases_gain_the_new_columns(client):
+    with app.app_context():
+        db = get_db()
+        db.executescript("DROP TABLE expenses; CREATE TABLE expenses (id INTEGER PRIMARY KEY, user_id INTEGER, amount INTEGER, category TEXT, "
+                         "date TEXT, note TEXT DEFAULT '', source TEXT DEFAULT 'manual', is_bill INTEGER DEFAULT 0, bill_id INTEGER);"
+                         "DROP TABLE holdings; CREATE TABLE holdings (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, name TEXT, value INTEGER, "
+                         "rate INTEGER DEFAULT 0, monthly INTEGER DEFAULT 0, credit_limit INTEGER);"
+                         "INSERT INTO holdings (user_id, kind, name, value) VALUES (1, 'Bank account', 'Old savings', 5000);")
+        init_db()
+    join(client)
+    post(client, "/expenses/add", amount="10", category="Food", account="1")
+    assert live(client) == {1: 4000}
+
+
+# ---- Location on payments ----
+
+def test_payment_locations_are_rounded_compared_and_deletable(client):
+    join(client)
+    here = {"lat": "12.971599", "lng": "77.594566"}
+    assert post(client, "/pay/place", **here).json["level"] == "first"
+    post(client, "/expenses/add", amount="50", category="Food", source="upi", **here)
+    assert rows("SELECT lat, lng FROM expenses") == [{"lat": 12.97, "lng": 77.59}]
+    assert post(client, "/pay/place", **here).json["level"] == "yes"
+    far = post(client, "/pay/place", lat="28.61", lng="77.21").json
+    assert far["level"] == "careful" and "1,740 km" in far["message"]
+    for wrong in ({"lat": "nan", "lng": "1"}, {"lat": "91", "lng": "1"}, {}):
+        assert post(client, "/pay/place", **wrong).status_code == 400
+    post(client, "/expenses/add", amount="60", category="Food", **here)  # not a UPI payment
+    assert rows("SELECT lat FROM expenses WHERE amount = 6000") == [{"lat": None}]
+    post(client, "/pay/places/delete")
+    assert rows("SELECT * FROM expenses WHERE lat IS NOT NULL") == []
+
+
+# ---- Reminders ----
+
+@pytest.fixture
+def outbox(monkeypatch):
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda app, to, subject, body, wait=False: sent.append((to, body)) or True)
+    return sent
+
+
+def test_reminders_are_sent_once_and_can_be_stopped(client, outbox):
+    two_accounts(client)
+    day = date(2026, 4, 29)
+    post(client, "/bills/add", name="Rent", amount="9000", due_day="1")
+    post(client, "/bills/add", name="Phone", amount="399", due_day="20")
+    assert run_on(day) == 0  # off until asked for
+    post(client, "/account/reminders", bills="on", low="2000")
+    assert run_on(day) == 1 and run_on(day) == 0
+    to, body = outbox[-1]
+    assert to == "asha@example.com" and "Rent: ₹9,000, due on 1 May" in body and "Phone" not in body
+    assert run_on(date(2026, 4, 17)) == 1 and "ICICI Bank: payment due tomorrow. You owe ₹2,000" in outbox[-1][1]
+    post(client, "/forecast/balance", balance="1500")
+    assert run_on(day) == 1 and "below the ₹2,000" in outbox[-1][1]
+    post(client, "/logout")
+    link = re.search(r"/reminders/stop/\S+", body)[0]
+    assert b"Turn off" in client.get(link).data and rows("SELECT remind_bills FROM users") == [{"remind_bills": 1}]
+    post(client, link)
+    assert rows("SELECT remind_bills, remind_low FROM users") == [{"remind_bills": 0, "remind_low": None}]
+    assert client.get("/reminders/stop/made-up").status_code == 404
+
+
+def run_on(day):
+    with app.test_request_context():
+        return reminder_pages.send_due(day)
+
+
+def test_a_failed_reminder_is_tried_again(client, monkeypatch):
+    join(client)
+    post(client, "/bills/add", name="Rent", amount="9000", due_day="10")
+    post(client, "/account/reminders", bills="on")
+    monkeypatch.setattr(mailer, "send", lambda *a, **k: False)
+    assert run_on(date(2026, 4, 10)) == 0
+    monkeypatch.setattr(mailer, "send", lambda *a, **k: True)
+    assert run_on(date(2026, 4, 10)) == 1
+
+
+# ---- Currency ----
+
+def test_rates_are_saved_and_survive_an_outage(client, monkeypatch):
+    monkeypatch.setattr(currency_pages, "tried", 0)
+    monkeypatch.setattr(currency_pages, "download", lambda: ({"USD": 92.5}, "2026-12-11"))
+    assert b'data-rate="92.5"' in client.get("/currency").data
+    def down():
+        raise OSError
+    with app.app_context():
+        get_db().execute("UPDATE rates SET fetched = 0")
+        get_db().commit()
+    monkeypatch.setattr(currency_pages, "tried", 0)
+    monkeypatch.setattr(currency_pages, "download", down)
+    assert b'data-rate="92.5"' in client.get("/currency").data
+
+
+# ---- Assistant ----
+
+@pytest.fixture
+def claude(monkeypatch):
+    """The real library with a stand-in for the network, so the request it builds is the one checked."""
+    asked, reply = [], {"text": "You spent ₹500.", "stop_reason": "end_turn"}
+    def answer(request):
+        asked.append((dict(request.headers), json.loads(request.content)))
+        return httpx2.Response(200, json={"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "stop_reason": reply["stop_reason"],
+                                          "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}, "content": [{"type": "text", "text": reply["text"]}]})
+    real = anthropic.Anthropic
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **options: real(
+        api_key="test", http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(answer)), **options))
+    monkeypatch.setitem(app.config, "AI_ENABLED", True)
+    return asked, reply
+
+
+def test_assistant_needs_agreement_and_leaves_out_personal_details(client, claude):
+    asked, reply = claude
+    two_accounts(client)
+    post(client, "/expenses/add", amount="500", category="Food", note="Lunch", source="upi", lat="12.97", lng="77.59")
+    assert post(client, "/assistant/ask", question="Food?").status_code == 429 and not asked
+    post(client, "/assistant/allow", allow="yes")
+    history = json.dumps([{"user": "Hi", "assistant": "Hello"}])
+    assert post(client, "/assistant/ask", question="Food?", history=history).json == {"answer": "You spent ₹500."}
+    headers, body = asked[0]
+    sent = json.dumps(body, ensure_ascii=False)
+    assert "Lunch" in sent and [turn["role"] for turn in body["messages"]] == ["user", "assistant", "user"]
+    assert not any(secret in sent for secret in ("asha@example.com", "Asha", "4821", "7730", "12.97", "77.59"))
+    assert body["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in headers["anthropic-beta"]
+    reply["stop_reason"] = "refusal"
+    assert "error" in post(client, "/assistant/ask", question="Food?").json
+
+
+def test_assistant_is_hidden_until_switched_on(client):
+    join(client)
+    assert client.get("/assistant").status_code == 404 and b"Scan a receipt" not in client.get("/expenses/add").data
+    assert post(client, "/assistant/ask", question="Hi").status_code == 404
+
+
+def test_receipt_fills_the_form_but_logs_nothing(client, claude):
+    asked, reply = claude
+    join(client)
+    post(client, "/assistant/allow", allow="yes")
+    found = {"is_receipt": True, "total": "1,249.50", "shop": "Big Store", "date": "2026-04-03", "category": "Shopping"}
+    def scan(photo=b"\xff\xd8\xff photo"):
+        return post(client, "/receipt", photo=(io.BytesIO(photo), "r.jpg"))
+    reply["text"] = json.dumps(found)
+    assert scan().json == {"amount": 124950, "note": "Big Store", "date": "2026-04-03", "category": "Shopping"}
+    assert asked[0][1]["output_config"]["format"]["schema"]["properties"]["category"]["enum"][0] == "Food"
+    for wrong in ({"is_receipt": False}, {"total": ""}, {"total": "-5"}):
+        reply["text"] = json.dumps({**found, **wrong})
+        assert scan().status_code == 422
+    reply["text"] = json.dumps({**found, "date": "2999-01-01"})
+    assert scan().json["date"] is None
+    assert scan(b"%PDF").status_code == 400 and rows("SELECT * FROM expenses") == []
+    assert scan(b"\xff\xd8\xff" + b"x" * 5_000_000).status_code == 413
+
+
+# ---- Settings, alerts, feedback and language ----
+
+def test_mobile_number_is_needed_before_any_feature(client):
+    assert b"matches the country" in post(client, "/register", name="A", email="a@example.com", password="long-password").data and not rows("SELECT * FROM users")
+    join(client)
+    with app.app_context():  # as after signing up with Google, or before this rule existed
+        get_db().execute("UPDATE users SET phone = NULL")
+        get_db().commit()
+    for item in FEATURES.values():
+        assert client.get(page_path(item["page"])).location == "/account"
+    post(client, "/expenses/add", amount="50", category="Food")
+    assert rows("SELECT * FROM expenses") == []
+    assert client.get("/help").status_code == client.get("/account").status_code == 200
+    client.get("/bills")
+    assert post_only(client, "/settings/details", name="Asha", email="asha@example.com", country="IN", phone="+91 98765-43210").location == "/bills"
+    assert rows("SELECT phone FROM users") == [{"phone": "+919876543210"}] and client.get("/bills").status_code == 200
+
+
+def page_path(name):
+    with app.test_request_context():
+        return url_for(name)
+
+
+def test_phone_numbers():
+    assert [site.parse_phone(x) for x in ("98765 43210", "+919876543210", "09876543210", "9198765432")] == ["9876543210"] * 3 + ["9198765432"]
+    assert [site.parse_phone(x) for x in ("", None, "12345", "5876543210", "98765432101", "९८७६५४३२१०")] == [None] * 6
+
+
+def test_changing_email_needs_the_password_and_tells_the_old_address(client, outbox):
+    join(client)
+    details = {"name": "Asha R", "email": "new@example.com", "country": "IN", "phone": "9876543210"}
+    post(client, "/settings/details", **details, confirm="wrong")
+    assert rows("SELECT name, email FROM users") == [{"name": "Asha", "email": "asha@example.com"}]
+    post(client, "/settings/details", **details, confirm="long-password")
+    assert rows("SELECT name, email FROM users") == [{"name": "Asha R", "email": "new@example.com"}]
+    assert outbox[-1][0] == "asha@example.com"
+
+
+def test_alert_for_a_single_large_transaction(client, outbox):
+    two_accounts(client)
+    post(client, "/expenses/add", amount="500", category="Food")
+    assert outbox == []
+    post(client, "/expenses/add", amount="500.01", category="Food", note="Dinner")
+    assert "Payment: ₹500.01\nFor: Dinner" in outbox[0][1] and len(outbox) == 1
+    post(client, "/income/add", amount="900", source="Salary")
+    post(client, "/bills/add", name="Rent", amount="9000", due_day="1")
+    post(client, "/bills/1/pay")
+    post(client, "/split", amount="3000", category="Food", people="2")
+    assert [re.search(r"For: (.*)", body)[1] for _, body in outbox[1:]] == ["Salary", "Rent", "(split 2 ways)"]
+    post(client, "/account/reminders", alerts="on", over="5000")
+    post(client, "/expenses/add", amount="4000", category="Food")
+    post(client, "/account/reminders")
+    post(client, "/expenses/add", amount="9000", category="Food")
+    assert len(outbox) == 4
+
+
+def test_recharges(client, outbox):
+    two_accounts(client)
+    post(client, "/account/reminders", bills="on")
+    plan = {"number": "9876543210", "operator": "Jio", "amount": "299", "days": "28", "name": "Mum", "account": "1"}
+    for wrong in ({"number": "123"}, {"operator": "Nokia"}, {"days": "0"}, {"amount": "x"}):
+        post(client, "/recharge/add", **{**plan, **wrong})
+    assert rows("SELECT * FROM recharges") == []
+    post(client, "/recharge/add", **plan)
+    post(client, "/recharge/add", **{**plan, "days": "30"})
+    ends = date.today() + timedelta(days=30)
+    assert rows("SELECT name, ends FROM recharges") == [{"name": "Mum", "ends": ends.isoformat()}] and live(client)[1] == 1000000 - 59800
+    run_on(ends - timedelta(days=1))
+    assert "Mum: Jio recharge ends tomorrow" in outbox[-1][1]
+    assert b"30 days left" in client.get("/recharge").data
+
+
+def test_pocket_money(client):
+    join(client)
+    today = date.today()
+    post(client, "/pocket-money/add", name="Anaya", amount="200", cadence="weekly", due=(today - timedelta(days=10)).isoformat())
+    assert "late" in client.get("/pocket-money").data.decode()
+    post(client, "/pocket-money/1/give")
+    assert rows("SELECT due FROM pockets") == [{"due": (today + timedelta(days=4)).isoformat()}]
+    post(client, "/pocket-money/1/give")  # early
+    assert rows("SELECT due FROM pockets") == [{"due": (today + timedelta(days=11)).isoformat()}]
+    post(client, "/pocket-money/1/spend", amount="60", note="Stickers")
+    post(client, "/pocket-money/1/spend", amount="1000")
+    assert rows("SELECT SUM(amount) AS left FROM pocket_moves") == [{"left": 34000}]
+    assert rows("SELECT SUM(amount) AS spent FROM expenses") == [{"spent": 40000}]
+    post(client, "/logout")
+    join(client, "ravi@example.com")
+    assert post(client, "/pocket-money/1/give").status_code == 404 and b"Anaya" not in client.get("/pocket-money").data
+
+
+def test_cibil_score(client):
+    join(client)
+    today = date.today()
+    for score in ("299", "901", "x"):
+        post(client, "/cibil-score/add", score=score, date=today.isoformat())
+    assert rows("SELECT * FROM scores") == []
+    post(client, "/cibil-score/add", score="700", date=(today - timedelta(days=40)).isoformat())
+    post(client, "/cibil-score/add", score="755", date=today.isoformat())
+    page = client.get("/cibil-score").data.decode()
+    assert "Strong" in page and "Up 55" in page
+
+
+def test_bank_transfers_are_logged_without_the_account_number(client):
+    join(client)
+    page = client.get("/bank-transfer").data.decode()
+    assert not re.search(r'id="to-(account|again|ifsc)"[^>]*\bname=', page)
+    answer = post_only(client, "/expenses/add", amount="50", category="Other", note="Ravi", source="bank", lat="12.971", lng="77.594")
+    assert answer.location == "/bank-transfer" and rows("SELECT source, lat FROM expenses") == [{"source": "bank", "lat": 12.97}]
+
+
+def test_feedback_and_about(client):
+    assert str(len(FEATURES)) in client.get("/about").data.decode()
+    post(client, "/feedback", rating="9", kind="Praise", message="Hi")
+    post(client, "/feedback", rating="5", kind="Praise", message="")
+    assert rows("SELECT * FROM feedback") == []
+    for _ in range(7):
+        post(client, "/feedback", rating="5", kind="Praise", message="Lovely")
+    assert len(rows("SELECT * FROM feedback")) == 5
+    assert "Lovely" in app.test_cli_runner().invoke(args=["feedback"]).output
+
+
+def test_language_is_remembered(client):
+    assert '<html lang="en">' in client.get("/").data.decode()
+    post(client, "/language", lang="hi")
+    assert '<html lang="hi">' in client.get("/").data.decode()
+    join(client)
+    assert rows("SELECT lang FROM users") == [{"lang": "hi"}]
+    post(client, "/language", lang="bn")
+    post(client, "/language", lang="xx")
+    post(client, "/logout")
+    page = post(client, "/login", email="asha@example.com", password="long-password").data.decode()
+    assert '<html lang="bn">' in page and "js/lang-bn.js" in page
+    client.get("/login")
+    with client.session_transaction() as session:
+        token = session["csrf"]
+    answer = client.post("/language", data={"lang": "en", "csrf_token": token}, headers={"Referer": "http://evil.example//evil.example/x"})
+    assert answer.location == "/evil.example/x"
+
+
+def test_both_translations_cover_the_same_phrases():
+    hindi, bengali = ({english: other for english, other in json.loads(Path(app.static_folder, "js", f"lang-{code}.js").read_text().split("window.PHRASES = ")[1].rstrip(";\n")).items()}
+                      for code in ("hi", "bn"))
+    assert hindi.keys() == bengali.keys()
+    for words in (hindi, bengali):
+        for english, other in words.items():
+            assert len(re.findall(r"\{\*?\}", english)) == len(re.findall(r"\{\d?\}", other)), english
+
+
+def test_mobile_numbers_by_country():
+    good = {("IN", "98765 43210"): "+919876543210", ("IN", "+91 98765 43210"): "+919876543210", ("GB", "07400 123456"): "+447400123456",
+            ("US", "(201) 555-0123"): "+12015550123", ("AE", "050 123 4567"): "+971501234567", ("BD", "01812-345678"): "+8801812345678"}
+    assert {key: countries.parse_mobile(key[1], key[0]) for key in good} == good
+    for country, text in (("GB", "9876543210"), ("IN", "+447400123456"), ("IN", "12345"), ("XX", "9876543210"), (None, "9876543210"), ("US", ""), ("GB", None), ("IN", "98765abcde")):
+        assert countries.parse_mobile(text, country) is None
+    listed = {c["code"]: c for c in countries.countries()}
+    assert listed["IN"]["dial"] == "+91" and listed["NP"]["name"] == "Nepal" and all(c["name"] and "*" not in c["name"] for c in listed.values())
+    assert all(countries.parse_mobile(c["example"], code) for code, c in listed.items() if c["example"])
+
+
+def test_country_is_saved_and_shown(client):
+    post(client, "/register", name="A", email="a@example.com", country="GB", phone="07400 123456", password="long-password")
+    assert rows("SELECT country, phone FROM users") == [{"country": "GB", "phone": "+447400123456"}]
+    assert re.search(r'value="GB"[^>]* selected', client.get("/account").data.decode())
+    assert b"7400" not in client.get("/recharge").data  # recharges are for Indian numbers
+    post(client, "/settings/details", name="A", email="a@example.com", country="AE", phone="07400 123456")
+    assert rows("SELECT country FROM users") == [{"country": "GB"}]
+
+
+def test_older_numbers_become_indian(client):
+    join(client)
+    with app.app_context():
+        get_db().execute("UPDATE users SET country = NULL, phone = '9876543210'")
+        get_db().commit()
+        init_db()
+        init_db()
+    assert rows("SELECT country, phone FROM users") == [{"country": "IN", "phone": "+919876543210"}]
+
+
+def test_account_page_holds_the_settings(client):
+    join(client)
+    page = client.get("/account").data.decode()
+    group = page.split('id="settings"')[1].split("</section>")[0]
+    assert all(link in group for link in ('href="/security"', 'href="/feedback"', 'href="/about"', 'action="/language"', "data-cookie-settings"))
+    assert client.get("/settings").location == client.get("/profile").location == "/account#settings"
+
+
+def test_cookie_choices_are_offered_everywhere(client):
+    for url in ("/", "/cookies", "/pay"):
+        page = client.get(url).data.decode()
+        assert 'data-cookies="all">Accept all' in page and 'data-cookies="none">Only necessary' in page and "data-cookie-settings" in page

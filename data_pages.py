@@ -9,7 +9,7 @@ from flask import Response, flash, g, redirect, render_template, request, url_fo
 import forecast as ahead
 import statements
 import xlsx
-from app import (INCOME_SOURCES, app, categories, expenses_between, login_required, parse_date, sample_expenses, short_date)
+from app import (INCOME_SOURCES, app, categories, chosen_account, expenses_between, login_required, parse_date, sample_expenses, short_date)
 from database.db import get_db
 
 # Tags that the report adds up separately.
@@ -156,8 +156,9 @@ def save_import():
     except (ValueError, KeyError, TypeError, AssertionError):
         flash("Something in that list didn't look right, so nothing was saved. Try the file again.", "error")
         return redirect(url_for("statement"))
+    account = chosen_account()
     with get_db() as db:
-        db.executemany("INSERT INTO expenses (user_id, amount, category, date, note, source) VALUES (?, ?, ?, ?, ?, 'import')", spent)
-        db.executemany("INSERT INTO income (user_id, amount, source, date, note) VALUES (?, ?, ?, ?, ?)", earned)
+        db.executemany("INSERT INTO expenses (user_id, amount, category, date, note, source, account_id) VALUES (?, ?, ?, ?, ?, 'import', ?)", [(*row, account) for row in spent])
+        db.executemany("INSERT INTO income (user_id, amount, source, date, note, account_id) VALUES (?, ?, ?, ?, ?, ?)", [(*row, account) for row in earned])
     flash(f"{len(spent)} expense{'' if len(spent) == 1 else 's'} and {len(earned)} income entr{'y' if len(earned) == 1 else 'ies'} added.")
     return redirect(url_for("transactions"))

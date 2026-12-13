@@ -15,16 +15,17 @@
         <p>Cookies are small files that a website keeps in your browser. We use as few as we can, and none for advertising or tracking.</p>
 
         <div class="cookie-choices">
-            <div>
-                <p><strong>Necessary</strong><br>Keeps you signed in and protects your forms.</p>
-                <span>Always on</span>
-            </div>
-            <label>
-                <p><strong>Google account suggestions</strong><br>Lets Google offer "Continue as you" when you visit.</p>
-                <input type="checkbox" class="switch" id="cookie-google">
-            </label>
-            <p id="cookie-saved" role="status"></p>
+            <p id="cookie-status" role="status"></p>
+            <button type="button" class="cookie-save" data-cookie-settings>Change my choice</button>
         </div>
+
+        <h2 id="kinds">The three kinds</h2>
+        <ul>
+            <li><strong>Necessary:</strong> always on, because you can't sign in without it.</li>
+            <li><strong>Preferences:</strong> optional. Remembers your own UPI ID in this browser.</li>
+            <li><strong>Google account suggestions:</strong> optional. Lets Google offer "Continue as you" when you visit.</li>
+        </ul>
+        <p>Optional ones stay off until you agree. We ask again after a year, or sooner if we add a new kind.</p>
 
         <h2 id="list">What we store</h2>
         <div class="table-scroll">
@@ -32,9 +33,9 @@
                 <thead><tr><th>Name</th><th>What it's for</th><th>How long</th></tr></thead>
                 <tbody>
                     <tr><td>session</td><td>Necessary cookie. Keeps you signed in and checks that forms really come from you.</td><td>Until you log out or your browser ends the session</td></tr>
-                    <tr><td>cashlume.cookies</td><td>Remembers your choice on this page. Stays in your browser.</td><td>Until you clear it</td></tr>
-                    <tr><td>cashlume.pending-form</td><td>Keeps what you typed while you sign in. Stays in your browser.</td><td>Until it's used or you close the tab</td></tr>
-                    <tr><td>cashlume.upi-id</td><td>Saves you retyping your own UPI ID when you split a bill. Stays in your browser.</td><td>Until you clear it</td></tr>
+                    <tr><td>cashlume.cookies</td><td>Necessary. Remembers your cookie choice. Stays in your browser.</td><td>One year, then we ask again</td></tr>
+                    <tr><td>cashlume.pending-form</td><td>Necessary. Keeps what you typed while you sign in. Stays in your browser.</td><td>Until it's used or you close the tab</td></tr>
+                    <tr><td>cashlume.upi-id</td><td>Preference. Saves you retyping your own UPI ID when you split a bill. Stays in your browser.</td><td>Until you turn preferences off</td></tr>
                     <tr><td>g_state</td><td>Optional. Set by Google to remember if you closed its sign-in suggestion.</td><td>Set by Google</td></tr>
                 </tbody>
             </table>
@@ -44,7 +45,7 @@
         <p>The sign-in and sign-up pages load Google's button, when it is available, even if suggestions are off. Google may then read or set its own cookies on its own domain, under its <a href="https://policies.google.com/technologies/cookies">cookie policy</a>.</p>
 
         <h2 id="control">Your control</h2>
-        <p>Change the switch above at any time. You can also clear or block cookies in your browser settings. If you block the necessary cookie, you won't be able to sign in.</p>
+        <p>Press Cookie settings at the bottom of any page to change your choice at any time. Turning a kind off also deletes what it saved here. You can also clear or block cookies in your browser settings. If you block the necessary cookie, you won't be able to sign in.</p>
         <p>Read more in our <a href="{{ url_for('privacy') }}">Privacy Policy</a>, or email <a href="mailto:privacy@cashlum.com">privacy@cashlum.com</a>.</p>
     </div>
 </article>

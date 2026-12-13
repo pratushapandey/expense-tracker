@@ -1,0 +1,46 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Bank transfer — Cashlume{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='css/pay.css') }}">{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage transfer-stage">
+        <div class="flow">
+            <h1>Send to a bank account, without a slip</h1>
+            <ol class="steps"><li>Enter the account and IFSC. We check them for typing mistakes.</li><li>Copy each detail into your own bank app and send the money there.</li><li>Come back and log it.</li></ol>
+            <p class="ahead-hint">Cashlume doesn't move money. The account number stays in your browser and is never sent to us.</p>
+        </div>
+        <form id="transfer-form" class="ticket" data-needs-login="bank-transfer" novalidate>
+            <h2>Who are you paying?</h2>
+            <label class="field">Account holder's name<input id="to-name" maxlength="60" autocomplete="off"></label>
+            <label class="field">Account number<input id="to-account" inputmode="numeric" maxlength="18" autocomplete="off"></label>
+            <label class="field">Account number again<input id="to-again" inputmode="numeric" maxlength="18" autocomplete="off"></label>
+            <label class="field">IFSC<input id="to-ifsc" maxlength="11" autocomplete="off" autocapitalize="characters" placeholder="HDFC0001234"></label>
+            <p class="ahead-hint" id="to-bank" role="status"></p>
+            <label class="field">Amount<span class="money"><input id="to-amount" inputmode="decimal" autocomplete="off" placeholder="5,000"></span></label>
+            <label class="field">Category<select id="to-category">{% for name in categories %}<option value="{{ name }}"{% if name == 'Other' %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+            {{ ui.account_select(my_accounts(), last_account(), 'Paid from', 'to-from') }}
+            <p class="form-error" id="transfer-error" role="alert" hidden></p>
+            <button class="button button-big">Continue</button>
+        </form>
+    </section>
+    {% if recent %}
+    <section class="panel"><h2>Logged transfers</h2><ul class="rows">{% for e in recent %}<li><div><b>{{ e.note or e.category }}</b><small>{{ e.category }} · {{ e.date | short_date }}</small></div><strong>{{ e.amount | rupees }}</strong></li>{% endfor %}</ul></section>
+    {% endif %}
+    <form method="POST" action="{{ url_for('add_expense') }}" id="log-form" hidden>{{ csrf_field() }}<input type="hidden" name="source" value="bank"><input type="hidden" name="amount"><input type="hidden" name="category"><input type="hidden" name="note"><input type="hidden" name="account"><input type="hidden" name="lat"><input type="hidden" name="lng"></form>
+</div>
+<dialog class="checkout" id="checkout" aria-labelledby="checkout-title">
+    <h2 id="checkout-title">Paying <span id="checkout-name" translate="no"></span></h2>
+    <strong class="checkout-amount" id="checkout-amount"></strong>
+    {{ ui.place_step() }}
+    <div id="pay-step" hidden>
+        <p class="checkout-verdict" id="checkout-place" role="status" hidden></p>
+        <p>Copy these into your bank app, under IMPS or NEFT.</p>
+        <ul class="copy-list" id="copy-list"></ul>
+        <p class="pay-small">Check the name your bank shows before you send. A transfer to the wrong account is hard to get back.</p>
+        <p class="checkout-ask">Did the payment go through?</p>
+        <div class="pay-row"><button type="button" class="pay-button pay-button-light" id="checkout-cancel">No, go back</button><button type="button" class="pay-button" id="checkout-done">Yes, log it</button></div>
+    </div>
+</dialog>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/place.js') }}"></script><script src="{{ url_for('static', filename='js/transfer.js') }}"></script>{% endblock %}
