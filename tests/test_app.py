@@ -1,11 +1,12 @@
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from flask import url_for
 
 import app as site
 import budget
+import forecast
 import mailer
 from app import FEATURES, app, parse_amount, rupees
 from database.db import get_db, init_db
@@ -208,7 +209,7 @@ def test_guests_can_open_features_and_return_after_signing_in(client, slug):
     assert f'href="{url}"' in client.get("/").data.decode()
     page = client.get(url)
     assert page.status_code == 200 and b"data-guest" in page.data
-    assert f'data-needs-login="{slug}"'.encode() in page.data
+    assert f'data-needs-login="{slug}"'.encode() in page.data or slug == "recurring" and b"feature=recurring" in page.data
     page = client.get(f"/login?feature={slug}").data.decode()
     assert "Sign in to continue" in page and f"/register?feature={slug}" in page
     assert post_only(client, f"/register?feature={slug}", name="A", email="a@example.com",
@@ -221,7 +222,7 @@ def test_guests_can_open_features_and_return_after_signing_in(client, slug):
 
 @pytest.mark.parametrize("url, slug", [("/budget/monthly", "safe-to-spend"), ("/expenses/add", "add-expense"),
                                        ("/bills/add", "bills"), ("/budget", "budget"), ("/split", "split"), ("/income/add", "income"), ("/goals/add", "goals"),
-                                       ("/categories/add", "transactions")])
+                                       ("/categories/add", "transactions"), ("/forecast/balance", "forecast")])
 def test_guests_must_sign_in_to_submit(client, url, slug):
     answer = post_only(client, url, amount="250", category="Food", monthly_budget="30000", name="Phone", due_day="5")
     assert answer.location == f"/login?feature={slug}"
@@ -417,7 +418,7 @@ def test_old_databases_are_upgraded(tmp_path):
         get_db().execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password_hash TEXT, monthly_budget INTEGER)")
         init_db()
         init_db()
-        assert "google_id" in get_db().execute("SELECT * FROM users").description[-1]
+        assert "google_id" in get_db().execute("SELECT * FROM users LIMIT 1").description[5]
 
 
 def test_error_pages(client):
@@ -538,3 +539,157 @@ def test_income_and_goals_are_private(client):
     for url in ("/income/1/delete", "/goals/1/move", "/goals/1/delete"):
         assert post(client, url, amount="1", direction="in").status_code == 404
     assert b'class="goal' not in client.get("/goals").data.replace(b'class="goal-grid', b"")
+
+
+# ---- Recurring payments and the forecast ----
+
+def paid(name, amounts, *days):
+    return [{"name": name, "amount": amount, "date": day, "is_bill": 0} for amount, day in zip(amounts, days)]
+
+
+def only(rows_, today):
+    found = forecast.find_repeats(rows_, today)
+    assert len(found) <= 1
+    return found[0] if found else None
+
+
+def test_months_keep_to_the_last_day():
+    assert forecast.add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
+    assert forecast.add_months(date(2026, 2, 28), 1, 31) == date(2026, 3, 31)
+    assert forecast.add_months(date(2026, 12, 5), 1) == date(2027, 1, 5)
+    assert forecast.add_months(date(2026, 1, 5), -1) == date(2025, 12, 5)
+
+
+def test_finds_a_monthly_payment_and_its_price_rise():
+    rows_ = paid("Netflix Jan", [100, 100, 150], "2026-01-31", "2026-02-28", "2026-03-31")
+    rows_[1]["name"] = "netflix"
+    item = only(rows_, date(2026, 4, 2))
+    assert (item["cadence"], item["amount"], item["due"]) == ("monthly", 150, date(2026, 4, 30))
+    assert item["rise"] == {"by": 50, "since": date(2026, 3, 31)}
+    assert forecast.yearly_cost(item) == 1800
+    assert only(rows_, date(2026, 6, 1)) is None  # stopped
+
+
+def test_ordinary_shopping_is_not_a_repeat():
+    today = date(2026, 3, 1)
+    every = lambda gap: [(today - timedelta(days=gap * n)).isoformat() for n in range(5, 0, -1)]
+    assert only(paid("Cab", [100] * 5, *every(6)), today) is None
+    assert only(paid("Cab", [100] * 5, *every(7)), today)["cadence"] == "weekly"
+    assert only(paid("Groceries", [100, 300, 120, 500, 90], *every(7)), today) is None
+    assert only(paid("Rent", [100, 100], "2026-01-05", "2026-02-05"), today) is None
+    assert only(paid("", [100] * 5, *every(7)), today) is None
+
+
+def test_lookalikes():
+    items = [{"name": name} for name in ("Music", "Music family", "Gym")]
+    forecast.mark_lookalikes(items)
+    assert [item["twin"] for item in items] == ["Music family", "Music", None]
+
+
+def test_usual_spending_leaves_out_repeats_and_bills():
+    today = date(2026, 3, 1)
+    rows_ = paid("Lunch", [10000] * 10, *[(today - timedelta(days=n)).isoformat() for n in range(1, 11)])
+    rows_ += paid("Rent", [900000], "2026-02-25") + [{**paid("Phone", [50000], "2026-02-26")[0], "is_bill": 1}]
+    assert forecast.usual_daily(rows_, [{"key": "rent"}], today) == (10000, 10)
+    assert forecast.usual_daily(paid("Lunch", [70000], "2026-02-28"), [], today) == (10000, 1)
+    assert forecast.usual_daily([], [], today) == (0, 0)
+
+
+def log_months(client, name, amount, ahead_days, count=3):
+    due = date.today() + timedelta(days=ahead_days)
+    for back in range(count, 0, -1):
+        post(client, "/expenses/add", amount=amount, category="Other", note=name, date=forecast.add_months(due, -back).isoformat())
+    return due
+
+
+def outlook_now():
+    with app.test_request_context():
+        site.g.user = get_db().execute("SELECT * FROM users WHERE id = 1").fetchone()
+        return site.outlook(date.today())
+
+
+def test_balance_moves_only_with_new_entries(client):
+    join(client)
+    post(client, "/expenses/add", amount="999", category="Food")
+    assert outlook_now()["line"] is None
+    for bad in ("", "-5", "abc"):
+        post(client, "/forecast/balance", balance=bad)
+    assert outlook_now()["balance"] is None
+    post(client, "/forecast/balance", balance="0")
+    assert outlook_now()["balance"] == 0
+    post(client, "/forecast/balance", balance="10,000")
+    post(client, "/expenses/add", amount="500", category="Food")
+    post(client, "/income/add", amount="200", source="Gift")
+    post(client, "/expenses/add", amount="70", category="Food", date=(date.today() - timedelta(days=2)).isoformat())
+    assert outlook_now()["balance"] == 970000
+    post(client, "/expenses/2/delete")
+    post(client, "/expenses/1/delete")
+    assert outlook_now()["balance"] == 1020000
+
+
+def test_forecast_counts_a_payment_once_and_warns(client):
+    join(client)
+    log_months(client, "Rent", "9000", 5)
+    post(client, "/forecast/balance", balance="8000")
+    result = outlook_now()
+    rent = [event for event in result["events"] if event["name"] == "Rent"]
+    assert [event["day"] for event in rent] == [5] and result["daily"] == 0
+    assert result["short"] == date.today() + timedelta(days=5) and result["line"][-1] == -100000
+    assert "Short from" in client.get("/dashboard").data.decode()
+    post(client, "/recurring/bill", key="rent")
+    assert [event["day"] for event in outlook_now()["events"]] == [5]
+    assert client.get("/recurring").data.decode().count('class="repeat"') == 1
+
+
+def test_a_payment_made_this_month_becomes_a_paid_bill(client, monkeypatch):
+    class Day(date):
+        @classmethod
+        def today(cls): return cls(2026, 3, 20)
+    monkeypatch.setattr(site, "date", Day)
+    join(client)
+    for month in (1, 2, 3):
+        post(client, "/expenses/add", amount="500", category="Other", note="Gym", date=f"2026-0{month}-10")
+    assert post(client, "/recurring/bill", key="nope").status_code == 404
+    post(client, "/recurring/bill", key="gym")
+    assert rows("SELECT name, amount, due_day FROM bills") == [{"name": "Gym", "amount": 50000, "due_day": 10}]
+    assert [r["bill_id"] for r in rows("SELECT bill_id FROM expenses ORDER BY date")] == [None, None, 1]
+    with app.test_request_context():
+        site.g.user = {"id": 1}
+        assert [item["due"] for item in site.repeating(Day.today())] == [date(2026, 4, 10)]
+
+
+def test_hiding_a_repeat(client):
+    join(client)
+    log_months(client, "Dinner", "900", 4)
+    assert b'class="repeat"' in client.get("/recurring").data
+    post(client, "/recurring/hide", key="dinner")
+    assert b'class="repeat"' not in client.get("/recurring").data and outlook_now()["events"] == []
+    post(client, "/recurring/show")
+    assert b'class="repeat"' in client.get("/recurring").data
+
+
+def test_income_in_the_forecast(client):
+    join(client)
+    today = date.today()
+    post(client, "/income/add", amount="30000", source="Salary", date=(today - timedelta(days=10)).isoformat())
+    post(client, "/income/add", amount="500", source="Gift")
+    assert [(e["name"], e["amount"], e["about"]) for e in outlook_now()["events"]] == [("Salary", 3000000, "Assumed monthly")]
+    with app.app_context(), get_db() as db:
+        db.execute("UPDATE income SET date = ? WHERE source = 'Salary'", ((today - timedelta(days=33)).isoformat(),))
+    result = outlook_now()
+    assert [item["name"] for item in result["late"]] == ["Salary"]
+    assert all(event["day"] > 20 for event in result["events"])
+
+
+def test_old_databases_gain_the_balance_columns(tmp_path):
+    app.config["DATABASE"] = str(tmp_path / "old.db")
+    with app.app_context():
+        db = get_db()
+        db.executescript("""CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password_hash TEXT, monthly_budget INTEGER);
+            CREATE TABLE expenses (id INTEGER PRIMARY KEY, user_id INTEGER, amount INTEGER, category TEXT, date TEXT, note TEXT DEFAULT '',
+                source TEXT, is_bill INTEGER DEFAULT 0, bill_id INTEGER);
+            CREATE TABLE income (id INTEGER PRIMARY KEY, user_id INTEGER, amount INTEGER, source TEXT, date TEXT, note TEXT DEFAULT '');
+            INSERT INTO income VALUES (1, 1, 5, 'Gift', '2026-01-01', '');""")
+        init_db()
+        assert db.execute("SELECT since_balance FROM income").fetchone()[0] == 1
+        assert {"balance", "balance_date"} <= {column[0] for column in db.execute("SELECT * FROM users").description}

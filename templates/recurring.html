@@ -1,0 +1,53 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Recurring payments — Cashlume{% endblock %}
+
+{% set yearly = items | sum(attribute='yearly') %}
+
+{% block content %}
+<div class="page">
+    {% if items %}
+    <section class="stage stage-ink repeat-top">
+        <div>
+            <h1>Your payments on repeat</h1>
+            <p class="repeat-total"><strong id="repeat-total">{{ yearly | rupees }}</strong> <span id="repeat-per">a year</span></p>
+            <p id="repeat-note" role="status">Untick a payment below to see what cancelling it would save.</p>
+        </div>
+        <div class="ranges" role="group" aria-label="Show cost">
+            {% for label, share in (('a day', 365), ('a month', 12), ('a year', 1)) %}<button type="button" data-share="{{ share }}" aria-pressed="{{ 'true' if share == 1 else 'false' }}">{{ label | capitalize }}</button>{% endfor %}
+        </div>
+    </section>
+    {% if not user %}<p class="sample">Sample data. Yours appears once you've logged a few months of expenses. <a class="text-link" href="{{ url_for('login', feature='recurring') }}">Find mine</a></p>{% endif %}
+
+    <section class="repeats" id="repeats" aria-label="Recurring payments">
+        {% for item in items %}
+        <article class="repeat" data-yearly="{{ item.yearly }}">
+            <label class="repeat-keep"><input type="checkbox" checked><span class="sr-only">Keep {{ item.name }}</span></label>
+            <div class="repeat-body">
+                <h2>{{ item.name }}</h2>
+                <p>{{ 'About ' if item.varies }}{{ item.amount | rupees }} {{ item.cadence }} · {% if item.due < today %}was due {{ item.due | short_date }}{% elif item.due == today %}due today{% else %}next {{ item.due | short_date }}{% endif %}</p>
+                {% if item.rise %}<p class="repeat-flag">↑ Went up {{ item.rise.by | rupees }} on {{ item.rise.since | short_date }}</p>{% endif %}
+                {% if item.twin %}<p class="repeat-flag">Looks like {{ item.twin }}. Are you paying twice?</p>{% endif %}
+            </div>
+            <div class="repeat-cost"><strong data-cost></strong><u aria-hidden="true"><s style="width:{{ (item.yearly / yearly * 100) | round(1) }}%"></s></u></div>
+            <div class="row-actions">
+                {% if item.bill %}<a href="{{ url_for('bills') }}">In your bills</a>
+                {% elif user %}
+                {% if item.cadence == 'monthly' %}<form method="POST" action="{{ url_for('repeat_to_bill') }}">{{ csrf_field() }}<input type="hidden" name="key" value="{{ item.key }}"><button aria-label="Add {{ item.name }} to bills">Add to bills</button></form>{% endif %}
+                <form method="POST" action="{{ url_for('hide_repeat') }}">{{ csrf_field() }}<input type="hidden" name="key" value="{{ item.key }}"><button aria-label="{{ item.name }} is not a repeat">Not a repeat</button></form>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% else %}
+    <section class="stage stage-lilac repeat-empty">
+        <h1>No repeats found yet</h1>
+        <p>Log the same payment with the same note for three months, such as “Rent” or “Gym”, and it shows up here. Bills appear straight away.</p>
+        <a class="button" href="{{ url_for('bills') }}">Add a bill</a>
+    </section>
+    {% endif %}
+    {% if hidden %}<form method="POST" action="{{ url_for('show_repeats') }}" class="repeat-hidden">{{ csrf_field() }}{{ hidden }} hidden. <button class="text-link">Show again</button></form>{% endif %}
+</div>
+{% endblock %}
+{% block page_script %}{% if items %}<script src="{{ url_for('static', filename='js/recurring.js') }}"></script>{% endif %}{% endblock %}

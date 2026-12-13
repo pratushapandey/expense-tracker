@@ -8,12 +8,14 @@ Numbers refer to the 283-item feature list.
 - **Budgets:** monthly and category budgets (69, 72), over-limit warnings on screen (75), usage (76), daily allowance and safe to spend (77, 78, 160), affordability check (67, 167).
 - **Savings:** several goals, targets, dates, progress and monthly amounts (81–85), emergency fund calculator and progress (86, 87).
 - **Bills:** tracking with due dates on screen (94–99, 101).
+- **Recurring payments:** detection, price rises, possible duplicates, yearly cost (93, 102–104).
+- **Forecast:** 7, 15 and 30 days (49–52), with adjustable everyday spending and an on-screen shortage warning (part of 261).
 - **Charts and reports:** income, expenses, categories, date ranges, in against out (119–121, 124, 129), CSV (133).
 - **Payments:** UPI links and QR codes that open the person's own UPI app (182), equal splitting (221, 222).
 - **Protection:** rate limits (215, 216), server-side ownership checks (214), consent and privacy pages (266, 267), Indian number format (249).
 
 ## Next, with no outside accounts needed
-1. **Recurring detection and forecasts:** find repeating payments (93, 102–104), 7, 15 and 30-day cash flow (49–55), what-if simulator (66, 161), shortage warning (261).
+1. **More forecasting:** predictions by category (54), future savings (56), longer what-if simulator (66, 161).
 2. **Insights:** financial health score (61), savings rate (62), unusual spending (40, 65), habits, no-spend challenges (79, 80).
 3. **Debt and net worth:** loans, EMI, interest, payoff date (135–143), assets, investments and net worth entered by hand (127, 145–159).
 4. **Groups and trips:** custom splits, trip costs, settling up (223, 229–238), shared household budgets (224–227).

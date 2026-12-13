@@ -1,0 +1,55 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}30-day forecast — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page" id="forecast" data-outlook="{{ {'balance': outlook.balance, 'daily': outlook.daily, 'events': outlook.events, 'labels': outlook.labels} | tojson | forceescape }}">
+    <header class="page-head">
+        <h1 id="ahead-title">{{ "Your next 30 days" if outlook.line else "Will your money last the month?" }}</h1>
+        <p id="ahead-text" role="status">Enter today's balance to see where it's heading.</p>
+    </header>
+    {% if not user %}<p class="sample">Sample data. Type your own balance to see it change.</p>{% endif %}
+    {% for item in outlook.late %}<p class="sample">{{ item.name }} was expected {{ item.due | short_date }}. It isn't counted until you <a class="text-link" href="{{ url_for('income') }}">add it</a>.</p>{% endfor %}
+
+    <div class="ahead-grid">
+        <section class="panel ahead-chart" id="ahead-chart" hidden>
+            <div class="ahead-cards" role="group" aria-label="Days ahead">
+                {% for days in (7, 15, 30) %}<button type="button" data-days="{{ days }}" aria-pressed="{{ 'true' if days == 30 else 'false' }}"><span>In {{ days }} days</span><b></b></button>{% endfor %}
+            </div>
+            <div class="ahead-plot" id="ahead-plot" tabindex="0" role="img"><svg aria-hidden="true"></svg><div class="ahead-tip" id="ahead-tip" hidden></div></div>
+            <label class="ahead-daily" for="ahead-daily"><span>If I spend <b id="ahead-daily-text"></b> a day</span>
+                <button type="button" class="text-link" id="ahead-reset" hidden>Back to usual</button></label>
+            <input class="slider" type="range" id="ahead-daily" min="0" step="10" max="{{ [outlook.daily // 100 * 3, 2000] | max }}" value="{{ outlook.daily // 100 }}">
+            <p class="ahead-hint">{% if not user %}Everyday spending, on top of bills and recurring payments.{% elif outlook.days_seen %}Your average over {% if outlook.days_seen == 1 %}one day{% else %}the last {{ outlook.days_seen }} days{% endif %}, without bills and recurring payments.{% if outlook.days_seen < 14 %} It gets more reliable after two weeks.{% endif %}{% else %}You have no past spending logged yet, so set your own guess.{% endif %}</p>
+        </section>
+
+        <form method="POST" action="{{ url_for('set_balance') }}" id="balance-form" class="ticket" data-needs-login="forecast">
+            {{ csrf_field() }}
+            <h2>Balance today</h2>
+            <label class="giant"><span class="sr-only">Balance in rupees</span><input name="balance" inputmode="decimal" placeholder="18,500" autocomplete="off" required value="{{ (ui.plain(outlook.balance) or '0') if user and outlook.balance is not none and outlook.balance >= 0 }}"></label>
+            <p class="ticket-note">Add up the accounts you spend from. It moves by itself as you log expenses and income.</p>
+            <button class="button button-big">Save balance</button>
+        </form>
+    </div>
+
+    <section class="panel">
+        <div class="panel-head"><h2>What's coming</h2><a class="text-link" href="{{ url_for('recurring') }}">Recurring payments</a></div>
+        {% if outlook.events %}
+        <ul class="rows" id="ahead-events">
+            {% for event in outlook.events %}
+            <li><label class="repeat-keep"><input type="checkbox" checked data-event="{{ loop.index0 }}"><span class="sr-only">Count {{ event.name }} on {{ outlook.labels[event.day] }}</span></label>
+                <div><b>{{ event.name }}</b><small>{{ outlook.labels[event.day] }} · {{ event.about }}</small></div>
+                <strong{% if event.amount > 0 %} class="is-plus"{% endif %}>{{ '+' if event.amount > 0 }}{{ event.amount | rupees }}</strong></li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="found-none">Nothing yet. Add a <a class="text-link" href="{{ url_for('bills') }}">bill</a> or your <a class="text-link" href="{{ url_for('income') }}">salary</a> to make the forecast useful.</p>{% endif %}
+    </section>
+
+    <details class="panel ahead-table" id="ahead-table" hidden>
+        <summary>See every day as a table</summary>
+        <table class="sheet"><thead><tr><th>Day</th><th>What happens</th><th>Balance</th></tr></thead><tbody id="ahead-rows"></tbody></table>
+    </details>
+    <p class="ahead-hint">This is an estimate from what you've logged. Cashlume can't see your bank, so check there before a big payment.</p>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/forecast.js') }}"></script>{% endblock %}

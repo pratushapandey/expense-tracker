@@ -21,6 +21,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import budget
+import forecast as ahead
 import mailer
 from database.db import close_db, get_db, init_db, seed_db
 
@@ -45,6 +46,8 @@ FEATURES = {
     "transactions": {"name": "All transactions", "about": "Search, tag and tidy up", "page": "transactions"},
     "goals": {"name": "Savings goals", "about": "Trips, gadgets and an emergency fund", "page": "goals"},
     "bills": {"name": "Bills", "about": "See what's due and set it aside", "page": "bills"},
+    "recurring": {"name": "Recurring payments", "about": "Subscriptions, price rises and repeats", "page": "recurring"},
+    "forecast": {"name": "30-day forecast", "about": "See a shortage before it happens", "page": "forecast"},
     "split": {"name": "Split with friends", "about": "A UPI code for each person's share", "page": "split"},
     "charts": {"name": "Spending charts", "about": "See where it went, for any dates", "page": "charts"},
     "budget": {"name": "Budget and limits", "about": "Cap the month or a single category", "page": "limits"},
@@ -125,7 +128,7 @@ def rupees(paise):
 @app.template_filter()
 def short_date(value):
     """Show a stored date as 5 Dec, adding the year if it isn't this year."""
-    day = value if isinstance(value, date) else date.fromisoformat(value)
+    day = date.fromisoformat(value) if isinstance(value, str) else value
     return f"{day.day} {day:%b}" + ("" if day.year == date.today().year else f" {day.year}")
 
 
@@ -187,7 +190,8 @@ def ask_to_sign_in():
     """Send a guest to sign in, remembering the feature so they come straight back to it."""
     slug = {"set_budget": "safe-to-spend", "add_expense": "add-expense", "add_bill": "bills", "split": "split",
             "charts": "charts", "limits": "budget", "export_expenses": "export",
-            "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals"}.get(request.endpoint)
+            "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals",
+            "set_balance": "forecast"}.get(request.endpoint)
     return redirect(url_for("login", feature=slug))
 
 
@@ -572,6 +576,8 @@ def dashboard():
     bills = budget.bills_this_month(get_db(), user_id(), today)
     return render_template(
         "dashboard.html", summary=month_summary(), daily=daily, total=sum(daily), recent=recent_expenses("date DESC, id DESC"),
+        outlook=outlook(today) if g.user else None,
+        yearly=sum(item["yearly"] for item in repeating(today)) if g.user else None,
         goals=goals_so_far()[:3], earned=monthly_totals("income", today, 1)[0]["total"],
         next_bill=next((b for b in bills if not b["paid"]), None), bill_count=len(bills),
         spent=spent_by_category(today), limits=category_limits())
@@ -841,6 +847,178 @@ def delete_bill(id):
         db.execute("DELETE FROM bills WHERE id = ?", (id,))
     flash("Bill removed. Payments you already logged are kept.")
     return redirect(url_for("bills"))
+
+
+# ---- Recurring payments and the forecast ----
+
+def named(rows):
+    """Plain dicts with the name that repeats are matched on."""
+    return [{**row, "name": row["note"]} for row in rows]
+
+
+def sample_history(today):
+    """Made-up repeating payments for guests. Always labelled as a sample."""
+    plans = [("Rent", "Bills", [1200000] * 4, 5), ("Gym", "Health", [150000] * 4, 12),
+             ("Video streaming", "Other", [49900, 49900, 49900, 64900], 8),
+             ("Music", "Other", [11900] * 4, 3), ("Music family", "Other", [17900] * 3, 17)]
+    return [{"id": None, "category": category, "amount": amount, "note": name, "is_bill": 0,
+             "date": ahead.add_months(today + timedelta(days=due), -back).isoformat()}
+            for name, category, prices, due in plans
+            for back, amount in zip(range(len(prices), 0, -1), prices)]
+
+
+def all_spending(today):
+    return named(expenses_between(date.min, today) if g.user else sample_expenses(today) + sample_history(today))
+
+
+def repeating(today, spending=None):
+    """Bills and detected payments together, soonest first. A payment that is also a bill appears once, as the bill."""
+    hidden = {row["key"] for row in get_db().execute("SELECT key FROM not_repeating WHERE user_id = ?", (user_id(),))}
+    found = {item["key"]: item for item in ahead.find_repeats(spending or all_spending(today), today)}
+    items = []
+    for bill in budget.bills_this_month(get_db(), user_id(), today):
+        match = found.pop(ahead.key_for(bill["name"]), None)
+        due = ahead.add_months(bill["due"], 1, bill["due_day"]) if bill["paid"] else bill["due"]
+        items.append({"key": None, "name": bill["name"], "cadence": "monthly", "amount": bill["amount"], "varies": False,
+                      "rise": match and match["rise"], "due": due, "anchor": bill["due_day"], "bill": True})
+    items += [{**item, "bill": False} for key, item in found.items() if key not in hidden]
+    for item in items:
+        item["yearly"] = ahead.yearly_cost(item)
+    ahead.mark_lookalikes(items)
+    return sorted(items, key=lambda item: item["due"])
+
+
+@app.route("/recurring")
+def recurring():
+    today = date.today()
+    hidden = get_db().execute("SELECT COUNT(*) FROM not_repeating WHERE user_id = ?", (user_id(),)).fetchone()[0]
+    return render_template("recurring.html", items=repeating(today), hidden=hidden, today=today)
+
+
+def detected(key):
+    """One of the signed-in person's detected payments, or a 404."""
+    return next((item for item in repeating(date.today()) if item["key"] and item["key"] == key), None) or abort(404)
+
+
+@app.route("/recurring/bill", methods=["POST"])
+@login_required
+def repeat_to_bill():
+    item, today = detected(request.form.get("key")), date.today()
+    if item["cadence"] != "monthly":
+        abort(404)
+    with get_db() as db:
+        bill = db.execute("INSERT INTO bills (user_id, name, amount, due_day) VALUES (?, ?, ?, ?)",
+                          (g.user["id"], item["name"][:40], item["amount"], item["anchor"])).lastrowid
+        # If this month's payment is already logged, the new bill starts out paid.
+        for row in named(expenses_between(today.replace(day=1), today)):
+            if ahead.key_for(row["name"]) == item["key"]:
+                db.execute("UPDATE expenses SET bill_id = ?, is_bill = 1 WHERE id = ?", (bill, row["id"]))
+    flash(f"{item['name']} is now a bill, so its money is set aside each month.")
+    return redirect(url_for("recurring"))
+
+
+@app.route("/recurring/hide", methods=["POST"])
+@login_required
+def hide_repeat():
+    item = detected(request.form.get("key"))
+    with get_db() as db:
+        db.execute("INSERT OR IGNORE INTO not_repeating VALUES (?, ?)", (g.user["id"], item["key"]))
+    flash(f"{item['name']} won't be treated as a repeating payment.")
+    return redirect(url_for("recurring"))
+
+
+@app.route("/recurring/show", methods=["POST"])
+@login_required
+def show_repeats():
+    with get_db() as db:
+        db.execute("DELETE FROM not_repeating WHERE user_id = ?", (g.user["id"],))
+    flash("Hidden payments are back.")
+    return redirect(url_for("recurring"))
+
+
+def current_balance():
+    """The balance the person gave us, moved by everything they have added since."""
+    if not g.user:
+        return 2600000
+    if g.user["balance"] is None:
+        return None
+    moved = [get_db().execute(
+        f"SELECT COALESCE(SUM(amount), 0) FROM {table} WHERE user_id = ? AND since_balance AND date >= ?",
+        (g.user["id"], g.user["balance_date"])).fetchone()[0] for table in ("income", "expenses")]
+    return g.user["balance"] + moved[0] - moved[1]
+
+
+def expected_income(today):
+    """Repeating income. One recent salary is enough to assume another next month."""
+    if not g.user:
+        rows = [{"source": "Salary", "note": "", "amount": 4500000,
+                 "date": ahead.add_months(today + timedelta(days=18), -back).isoformat()} for back in (1, 2)]
+    else:
+        rows = get_db().execute("SELECT * FROM income WHERE user_id = ? AND date <= ?",
+                                (g.user["id"], today.isoformat())).fetchall()
+    salary = [{**row, "name": "Salary"} for row in rows if row["source"] == "Salary"]
+    others = [{**row, "name": row["note"] or row["source"]} for row in rows if row["source"] != "Salary"]
+    found = ahead.find_repeats(salary, today, needed=2)
+    if len(salary) == 1 and date.fromisoformat(salary[0]["date"]) > today - timedelta(days=35):
+        last = date.fromisoformat(salary[0]["date"])
+        found = [{"name": "Salary", "cadence": "monthly", "amount": salary[0]["amount"], "guess": True,
+                  "due": ahead.add_months(last, 1), "anchor": last.day}]
+    return found + ahead.find_repeats(others, today)
+
+
+def outlook(today):
+    """Everything the forecast needs: a starting balance, usual spending and what is due in or out."""
+    spending = all_spending(today)
+    repeats = repeating(today, spending)
+    keyed = [{"key": ahead.key_for(item["name"])} for item in repeats]
+    daily, days_seen = ahead.usual_daily(spending, keyed, today)
+    events, late = [], []
+    for item in repeats:
+        for due in ahead.due_dates(item, today):
+            overdue = due < today
+            about = f"Was due {short_date(due)}" if overdue else "Bill" if item["bill"] else f"Repeats {item['cadence']}"
+            events.append({"day": max(1, (due - today).days), "name": item["name"], "amount": -item["amount"], "about": about})
+            # A late payment is counted once, as if it goes out tomorrow.
+    for item in expected_income(today):
+        for due in ahead.due_dates(item, today):
+            if due <= today:  # it may never come, so it isn't counted until it is added
+                late.append({"name": item["name"], "due": due})
+                continue
+            about = "Assumed monthly" if item.get("guess") else f"Repeats {item['cadence']}"
+            events.append({"day": (due - today).days, "name": item["name"], "amount": item["amount"], "about": about})
+    events.sort(key=lambda event: event["day"])
+    balance = current_balance()
+    line = None if balance is None else ahead.project(balance, daily, events)
+    low = line and min(range(len(line)), key=line.__getitem__)
+    short = next((day for day, amount in enumerate(line or []) if amount < 0), None)
+    return {"balance": balance, "daily": daily, "days_seen": days_seen, "events": events, "late": late, "line": line,
+            "low": line and {"amount": line[low], "date": today + timedelta(days=low)},
+            "short": None if short is None else today + timedelta(days=short),
+            # No year: 30 days can't be mixed up, and short labels fit under the chart on a phone.
+            "labels": [f"{day.day} {day:%b}" for day in (today + timedelta(days=n) for n in range(ahead.HORIZON + 1))]}
+
+
+@app.route("/forecast")
+def forecast():
+    return render_template("forecast.html", outlook=outlook(date.today()))
+
+
+@app.route("/forecast/balance", methods=["POST"])
+@login_required
+def set_balance():
+    text = request.form.get("balance", "").strip()
+    balance = 0 if re.fullmatch(r"0+(\.0{1,2})?", text) else parse_amount(text)
+    if balance is None:
+        flash("Enter your balance, such as 18500. Use 0 if it's empty.", "error")
+    else:
+        with get_db() as db:
+            db.execute("UPDATE users SET balance = ?, balance_date = ? WHERE id = ?",
+                       (balance, date.today().isoformat(), g.user["id"]))
+            # Everything logged so far is already part of this balance.
+            for table in ("expenses", "income"):
+                db.execute(f"UPDATE {table} SET since_balance = 0 WHERE user_id = ?", (g.user["id"],))
+        flash("Balance saved. It moves by itself as you add expenses and income.")
+    return redirect(url_for("forecast"))
 
 
 # ---- Income ----

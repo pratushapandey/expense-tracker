@@ -59,6 +59,19 @@
             {% else %}<p>Save for a trip, a gadget or a rainy day</p>{% endif %}
         </a>
 
+        <a class="tile tile-forecast{{ ' is-short' if outlook and outlook.short }}" href="{{ url_for('forecast') }}">
+            <h2>Next 30 days</h2>
+            {% if outlook and outlook.line %}
+            <strong>{% if outlook.short %}⚠ Short from {{ outlook.short | short_date }}{% else %}{{ outlook.line[-1] | rupees }}{% endif %}</strong>
+            <p>{% if outlook.short %}You could be {{ outlook.low.amount | abs | rupees }} short by {{ outlook.low.date | short_date }}{% else %}Expected balance on {{ outlook.labels[-1] }}{% endif %}</p>
+            {% else %}<p>Enter your balance once to see what's ahead</p>{% endif %}
+        </a>
+
+        <a class="tile tile-repeat" href="{{ url_for('recurring') }}">
+            <h2>Recurring payments</h2>
+            {% if yearly %}<strong>{{ yearly | rupees }}</strong><p>a year, at today's prices</p>{% else %}<p>See what your subscriptions cost in a year</p>{% endif %}
+        </a>
+
         <a class="tile tile-budget" href="{{ url_for('limits') }}">
             <h2>Category limits</h2>
             {% if limits %}

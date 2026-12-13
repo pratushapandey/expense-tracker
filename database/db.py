@@ -6,6 +6,8 @@ from datetime import date, timedelta
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
 
+from forecast import add_months
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -13,7 +15,9 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     monthly_budget INTEGER,
-    google_id TEXT
+    google_id TEXT,
+    balance INTEGER,
+    balance_date TEXT
 );
 CREATE TABLE IF NOT EXISTS attempts (
     key TEXT NOT NULL,
@@ -43,7 +47,8 @@ CREATE TABLE IF NOT EXISTS expenses (
     source TEXT NOT NULL DEFAULT 'manual',
     is_bill INTEGER NOT NULL DEFAULT 0,
     bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
-    tags TEXT NOT NULL DEFAULT ''
+    tags TEXT NOT NULL DEFAULT '',
+    since_balance INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -57,7 +62,13 @@ CREATE TABLE IF NOT EXISTS income (
     amount INTEGER NOT NULL CHECK (amount > 0),
     source TEXT NOT NULL,
     date TEXT NOT NULL,
-    note TEXT NOT NULL DEFAULT ''
+    note TEXT NOT NULL DEFAULT '',
+    since_balance INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS not_repeating (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    PRIMARY KEY (user_id, key)
 );
 CREATE INDEX IF NOT EXISTS income_by_date ON income (user_id, date);
 CREATE TABLE IF NOT EXISTS goals (
@@ -97,7 +108,11 @@ def init_db():
     db = get_db()
     db.executescript(SCHEMA)
     # Add columns that older databases don't have yet.
-    for table, column, kind in (("users", "google_id", "TEXT"), ("expenses", "tags", "TEXT NOT NULL DEFAULT ''")):
+    for table, column, kind in (
+            ("users", "google_id", "TEXT"), ("expenses", "tags", "TEXT NOT NULL DEFAULT ''"),
+            ("users", "balance", "INTEGER"), ("users", "balance_date", "TEXT"),
+            ("expenses", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
+            ("income", "since_balance", "INTEGER NOT NULL DEFAULT 1")):
         if column not in [row["name"] for row in db.execute(f"PRAGMA table_info({table})")]:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google ON users (google_id)")
@@ -141,3 +156,11 @@ def seed_db(email, password):
                 "INSERT INTO expenses (user_id, amount, category, date, note) VALUES (?, ?, ?, ?, ?)",
                 (user_id, amount, category, (today - timedelta(days=days)).isoformat(), note),
             )
+        for name, category, prices, ahead in (("Rent", "Bills", [1200000] * 4, 6), ("Gym", "Health", [150000] * 4, 11),
+                                              ("Music", "Other", [11900, 11900, 14900], 3)):
+            for back, amount in zip(range(len(prices), 0, -1), prices):
+                db.execute("INSERT INTO expenses (user_id, amount, category, date, note) VALUES (?, ?, ?, ?, ?)",
+                           (user_id, amount, category, add_months(today + timedelta(days=ahead), -back).isoformat(), name))
+        db.execute("UPDATE users SET balance = 2850000, balance_date = ? WHERE id = ?", (today.isoformat(), user_id))
+        for table in ("expenses", "income"):
+            db.execute(f"UPDATE {table} SET since_balance = 0 WHERE user_id = ?", (user_id,))
