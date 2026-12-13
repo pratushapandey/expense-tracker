@@ -1,0 +1,495 @@
+==============================================================================
+CASHLUME - COMPLETE PROJECT DETAILS
+Personal expense tracker for India
+Written: 14 December 2026
+==============================================================================
+
+CONTENTS
+  1.  What Cashlume is
+  2.  The 26 features
+  3.  Accounts and signing in
+  4.  Security
+  5.  Emails and alerts
+  6.  Languages
+  7.  Website pages and design
+  8.  Cookies and privacy
+  9.  Optional AI features (switched off)
+  10. How it is built
+  11. Files in the project
+  12. What the database stores
+  13. Running and setting it up
+  14. Useful commands
+  15. Testing
+  16. How the project grew
+  17. Limits to know about
+  18. Before opening it to the public
+  19. Ideas for later
+
+
+------------------------------------------------------------------------------
+1. WHAT CASHLUME IS
+------------------------------------------------------------------------------
+Cashlume (first called Spendly) is a website for keeping track of personal
+money. It records spending and income, shows what is safe to spend, warns about
+bills and shortages, and helps share costs with other people.
+
+Cashlume does not hold or move money. Payments are approved in the person's own
+UPI or banking app, and Cashlume keeps the record.
+
+Guests can open every feature and fill in the forms. They are asked to sign in
+only when they submit something.
+
+
+------------------------------------------------------------------------------
+2. THE 26 FEATURES (alphabetical, as in the Features menu)
+------------------------------------------------------------------------------
+
+ 1. 30-DAY FORECAST
+    Estimates the balance for the next 7, 15 or 30 days from bills, repeating
+    payments and everyday spending. Warns on screen about a likely shortage.
+
+ 2. ACCOUNTS AND CARDS
+    Bank accounts and credit cards in one place. Choose an account when logging
+    a payment and its balance changes, on other open devices too. Shows card
+    limits, how much is used and due dates. Moves between your own accounts,
+    such as paying a card bill, are not counted as spending.
+
+ 3. ADD AN EXPENSE
+    Log cash, card or any other spending, with a category, note, date and tags.
+    Warns if the same payment seems to have been logged already.
+
+ 4. ALL TRANSACTIONS
+    Search, filter, tag, edit and delete entries, and create your own
+    categories.
+
+ 5. BANK TRANSFER
+    Checks the account number and IFSC, and logs the transfer. The transfer
+    itself is made in the person's own banking app.
+
+ 6. BILLS
+    Keeps bills and their due dates, and sets the money aside so it isn't
+    counted as free to spend.
+
+ 7. BUDGET AND LIMITS
+    A monthly budget and separate limits for categories, with how much is used
+    and a warning when one is passed.
+
+ 8. CAN I AFFORD IT?
+    Enter a price and see what buying it would do to the rest of the month.
+
+ 9. CIBIL SCORE
+    Keeps a history of scores typed in by the person, and explains what helps.
+    It does not fetch the score.
+
+10. CURRENCY CONVERTER
+    Converts foreign amounts to rupees using the European Central Bank's daily
+    rates.
+
+11. DOWNLOAD YOUR DATA
+    Expenses and income as CSV files that open in Excel, Google Sheets or
+    Numbers.
+
+12. FUTURE SIMULATOR
+    Shows what changes to income, spending, growth and inflation could mean
+    over 1 to 30 years.
+
+13. GROUPS AND TRIPS
+    For trips, flatmates and families. Invite people with a link, split costs
+    equally or in custom shares, set a shared budget and settle up.
+
+14. HEALTH SCORE
+    Scores money habits using up to five checks and explains each one. Also
+    shows unusual spending, month-end predictions and no-spend challenges. It
+    is a guide, not a credit score.
+
+15. IMPORT A STATEMENT
+    Reads CSV, Excel, PDF or pasted text from a bank or UPI app. Everything is
+    reviewed before saving, and likely repeats are marked. Scans and photos
+    don't work.
+
+16. INCOME
+    Logs money coming in and compares it with money going out.
+
+17. MOBILE RECHARGE
+    Logs a recharge and shows when the plan ends. The recharge itself is done
+    with the operator.
+
+18. NET WORTH AND LOANS
+    What you own minus what you owe, entered by hand. Shows when a loan will be
+    cleared, the interest and a monthly history.
+
+19. PAY WITH UPI
+    Scan a QR code or enter a UPI ID, then approve the payment in your own UPI
+    app. You can also show a QR code to get paid. If location is allowed, it
+    warns when a payment is made far from earlier ones.
+
+20. POCKET MONEY
+    Regular allowances for children: what was given, spent and left.
+
+21. RECURRING PAYMENTS
+    Finds payments that repeat, price rises and possible duplicates, and shows
+    the yearly cost.
+
+22. REPORTS
+    Income and spending as PDF or Excel, including the April to March financial
+    year, with tags for tax and GST.
+
+23. SAFE TO SPEND TODAY
+    One number for the day, worked out from the budget, spending so far and
+    unpaid bills.
+
+24. SAVINGS GOALS
+    Several goals with targets, dates, progress and a suggested monthly amount,
+    plus an emergency fund calculator.
+
+25. SPENDING CHARTS
+    Income and spending by category, for any dates.
+
+26. SPLIT WITH FRIENDS
+    Divides a bill equally and makes a UPI QR code for each person's share.
+
+
+------------------------------------------------------------------------------
+3. ACCOUNTS AND SIGNING IN
+------------------------------------------------------------------------------
+Creating an account
+  - Name, email, country, mobile number and password (8 characters or more).
+  - The mobile number is required. The country sets the calling code, such as
+    +91 for India, and the number is checked against that country's format.
+  - A code sent to the email address proves it belongs to the person.
+
+Signing in with a password
+  1. The person enters their email and password.
+  2. Cashlume scrambles (hashes) the password and compares it with the one
+     stored. The original password is never stored.
+  3. If it matches, a 6-digit code is emailed. If it doesn't, nothing is sent.
+  4. The right code signs them in.
+  People who use an authenticator app enter that code instead.
+
+Other things
+  - Passkeys sign in with a fingerprint, face or device PIN, with no code.
+  - Forgotten passwords are reset with an emailed link, which lasts 30 minutes
+    and works once.
+  - Chrome and Edge are asked to offer to save the password. Safari and Firefox
+    decide for themselves.
+  - Google sign-in was built and later removed.
+
+The Account page
+  - Change your name, email, country and mobile number.
+  - Choose reminders and alerts.
+  - Settings: Security, Language, Cookies, Feedback and About.
+  - Delete the account and its data.
+
+
+------------------------------------------------------------------------------
+4. SECURITY
+------------------------------------------------------------------------------
+Two-step sign-in, under Account > Security
+  - Email code: 6 digits, works once, for 10 minutes, and only in the browser
+    that asked for it.
+  - Tap the number: the new device shows a number, and a signed-in device asks
+    which of three numbers it is. A wrong answer or "No, it's not me" blocks
+    the sign-in. It lasts 2 minutes, and Cashlume must be open on that device.
+  - Authenticator app: a new code every 30 seconds, even offline.
+  - Recovery codes: eight codes that each work once, shown only one time.
+
+Freezing the account
+  - Signs out other devices and blocks changes and downloads.
+  - Freezing and unfreezing both need the password, then a code if two-step
+    sign-in is on.
+  - It doesn't affect the person's bank or UPI app.
+
+Devices and activity
+  - See every signed-in device and sign any of them out.
+  - An email is sent when a new kind of device signs in.
+  - Recent security activity is listed and kept for about six months.
+
+Protection in the background
+  - Passwords, sign-in codes and recovery codes are stored scrambled.
+  - Limits on wrong passwords and codes, and on how many codes are sent.
+  - Changing a password signs out other devices.
+  - Devices not used for 30 days are signed out.
+  - Every form is protected against requests from other sites (CSRF).
+  - A strict content security policy lets only Cashlume's own scripts run.
+  - Each person can reach only their own data, checked on the server.
+
+
+------------------------------------------------------------------------------
+5. EMAILS AND ALERTS
+------------------------------------------------------------------------------
+  - Sign-in and setup codes
+  - Password reset links
+  - New device sign-ins
+  - Changes of email address
+  - Any single transaction above Rs 500, or another amount you choose
+  - Reminders for bills, card payments and low balances. These are off until
+    turned on, go out between 8 am and 9 pm Indian time, and include a link to
+    stop them.
+
+Email goes through one Gmail account that belongs to the site owner, using a
+Google app password kept in the .env file. That one password sends email for
+every user; users never need one of their own.
+
+If the mail server refuses that password, the automatic sign-in code is
+skipped. People who set up email codes themselves still need a code or a
+recovery code.
+
+
+------------------------------------------------------------------------------
+6. LANGUAGES
+------------------------------------------------------------------------------
+English, Hindi and Bengali, with more than 1,500 translated phrases in each.
+The Features menu follows each language's own alphabetical order.
+
+The Terms, the Privacy Policy and the emails are in English.
+
+
+------------------------------------------------------------------------------
+7. WEBSITE PAGES AND DESIGN
+------------------------------------------------------------------------------
+  - Home page with an interactive preview and a "See how it works" video.
+  - Dashboard with the main numbers and shortcuts.
+  - One page for each feature.
+  - About, Help, Feedback, Terms, Privacy and Cookies.
+  - A footer with links, a language choice and cookie settings.
+  - Works on phones and computers.
+  - Sample figures shown to guests are labelled as samples.
+
+
+------------------------------------------------------------------------------
+8. COOKIES AND PRIVACY
+------------------------------------------------------------------------------
+Two kinds
+  - Necessary: keeps people signed in and protects forms. Always on.
+  - Preferences: remembers the person's own UPI ID. Off until they agree.
+
+Choices are Only necessary, Accept all, or Choose for myself. They can be
+changed from the bottom of any page, and Cashlume asks again after a year.
+There are no advertising or tracking cookies.
+
+Fonts are loaded from Google Fonts, so Google receives visitors' IP addresses.
+This is explained in the Privacy Policy.
+
+
+------------------------------------------------------------------------------
+9. OPTIONAL AI FEATURES (SWITCHED OFF)
+------------------------------------------------------------------------------
+  - Money assistant: answers questions about your own spending.
+  - Receipt scanning: fills in the expense form from a photo. The photo is
+    not saved, and nothing is logged until the person presses Add.
+
+They use Claude, made by Anthropic, and each use costs money. They need an
+Anthropic account and AI_ENABLED=yes in .env. Each person must agree before
+anything is sent, and is limited to 20 requests an hour.
+
+
+------------------------------------------------------------------------------
+10. HOW IT IS BUILT
+------------------------------------------------------------------------------
+  Server          Python with Flask
+  Pages           Jinja templates (HTML)
+  Design          Plain CSS
+  Browser code    Plain JavaScript, with no libraries or frameworks
+  Database        SQLite
+  Money           Stored as whole paise, so there are no rounding errors
+  Tests           pytest
+
+Python packages
+  flask, werkzeug     the website and password hashing
+  python-dotenv       reads settings from .env
+  gunicorn            runs the site when it is online
+  pypdf               reads PDF statements
+  webauthn            passkeys
+  phonenumbers        checks mobile numbers for each country
+  certifi             security certificates for email and exchange rates
+  anthropic           the optional AI features
+  pytest, pytest-flask   testing
+
+
+------------------------------------------------------------------------------
+11. FILES IN THE PROJECT
+------------------------------------------------------------------------------
+  app.py               Main file: sign-up, sign-in and the core features
+  account_pages.py     Accounts and cards, and the location check
+  assistant_pages.py   Optional AI features
+  currency_pages.py    Exchange rates
+  data_pages.py        Reports and statement import
+  group_pages.py       Groups and trips
+  money_pages.py       Health score, net worth and future simulator
+  pocket_pages.py      Pocket money
+  reminder_pages.py    Email reminders
+  score_pages.py       CIBIL score
+  security_pages.py    Two-step sign-in, passkeys, devices and freezing
+  settings_pages.py    Account, language, About and Feedback
+  transfer_pages.py    Bank transfer and mobile recharge
+
+  budget.py            Works out what is safe to spend
+  forecast.py          Finds repeating payments and forecasts the balance
+  insights.py          Health score, predictions and loan calculations
+  statements.py        Reads bank and UPI statements
+  xlsx.py              Excel files
+  mailer.py            Sends email
+  countries.py         Countries and calling codes
+
+  database/db.py       Database tables and upgrades
+  templates/           The pages and emails
+  static/css/          Design
+  static/js/           Browser code and the Hindi and Bengali translations
+  tests/test_app.py    Automatic tests
+
+  .env                 Private settings. Never shared, and ignored by Git
+  .env.example         A blank copy of the settings
+  SETUP.md             Setup guide
+  ROADMAP.md           What is done and what could come next
+  render.yaml          Settings for putting the site online with Render
+
+
+------------------------------------------------------------------------------
+12. WHAT THE DATABASE STORES
+------------------------------------------------------------------------------
+  People and security   users, devices, activity, attempts, email_codes,
+                        sign_in_requests, recovery_codes, passkeys
+  Money in and out      expenses, income, categories, limits, bills,
+                        recharges, transfers, not_repeating
+  Planning              goals, goal_moves, challenges, holdings,
+                        worth_history, scores
+  Family and groups     pockets, pocket_moves, groups, members,
+                        group_expenses, group_shares
+  Other                 feedback, reminders, rates
+
+
+------------------------------------------------------------------------------
+13. RUNNING AND SETTING IT UP
+------------------------------------------------------------------------------
+First time
+  1. pip install -r requirements.txt
+  2. cp .env.example .env
+  3. python3 app.py
+  4. Open http://127.0.0.1:5001
+
+On the computer where it is already set up
+  .venv/bin/python app.py
+
+Setting up Gmail
+  1. Turn on 2-Step Verification in the Google account.
+  2. Create an app password at https://myaccount.google.com/apppasswords
+  3. Fill in .env:
+         SMTP_HOST=smtp.gmail.com
+         SMTP_PORT=587
+         SMTP_USER=your Gmail address
+         SMTP_PASSWORD=the 16-letter app password
+         MAIL_FROM=the same Gmail address
+  4. Restart the site. It reads .env only when it starts.
+
+Never put the app password in this file, in .env.example or on GitHub.
+Changing the Google password cancels the app password.
+
+
+------------------------------------------------------------------------------
+14. USEFUL COMMANDS
+------------------------------------------------------------------------------
+Run these from the project folder.
+
+  Send a test email
+    .venv/bin/flask --app app test-email you@example.com
+
+  Send reminders that are due now
+    .venv/bin/flask --app app send-reminders
+
+  Read the feedback people have sent
+    .venv/bin/flask --app app feedback
+
+  Run all the tests
+    .venv/bin/python -m pytest
+
+
+------------------------------------------------------------------------------
+15. TESTING
+------------------------------------------------------------------------------
+  - 186 automatic tests, all passing on 14 December 2026.
+  - The main pages were checked in Chrome at computer and phone sizes, in all
+    three languages.
+  - Email codes, tap the number and freezing were run from start to finish in
+    Chrome, using a stand-in for the mail server.
+  - Gmail accepted a real test email from Cashlume.
+
+Not tested yet
+  - Real UPI payments and scanning on a real phone
+  - Safari and Firefox
+  - The browser's own "Save password?" pop-up
+  - The AI features with the live service
+  - Running online
+
+
+------------------------------------------------------------------------------
+16. HOW THE PROJECT GREW
+------------------------------------------------------------------------------
+13 December 2026
+  5c19dfd  First version
+  62f0938  Terms and Privacy links in the footer
+  2df23b5  Terms and conditions page
+  2288afa  Email addresses changed
+
+14 December 2026
+  624c299  All features changed and added
+  e8109e6  New features
+  dd9efe7  New features, with changes
+  1e3eded  Additional features
+  7657929  Health score, net worth, groups, reports, import and security
+  0bccce0  Account settings, languages, transfers, recharges, pocket money and
+           cookie choices
+  5e02d67  Generated files removed from Git
+  43e651d  Email codes, tap to sign in, save-password prompt, alphabetical
+           features, Google sign-in removed
+  91dd82c  Email code after every correct password, Send code button, freezing
+           confirmed with a password and second step
+
+
+------------------------------------------------------------------------------
+17. LIMITS TO KNOW ABOUT
+------------------------------------------------------------------------------
+  - It runs only on the owner's computer for now. It isn't online.
+  - It doesn't move money, make recharges or fetch CIBIL scores.
+  - Balances change only when something is logged. It isn't linked to banks.
+  - Mobile numbers are checked for format, but not confirmed with an SMS code.
+  - Email codes don't help if someone can already open the person's email. An
+    authenticator app is safer.
+  - Gmail limits how many emails can be sent in a day.
+
+
+------------------------------------------------------------------------------
+18. BEFORE OPENING IT TO THE PUBLIC
+------------------------------------------------------------------------------
+  - Ask a lawyer to read the Terms and the Privacy Policy.
+  - Ask fluent speakers to read the Hindi and Bengali.
+  - Fill in COMPANY_ADDRESS, COMPANY_CITY and GRIEVANCE_OFFICER in .env.
+  - Use a proper email service instead of a personal Gmail account.
+  - Own the cashlum.com domain and its mailboxes, because the site shows
+    addresses such as support@cashlum.com.
+  - Test on real phones and in Safari and Firefox.
+  - Have the security checked by a professional.
+
+
+------------------------------------------------------------------------------
+19. IDEAS FOR LATER
+------------------------------------------------------------------------------
+Can be built without outside accounts
+  - Adding expenses by voice
+  - Shared savings goals, and group members who can only view
+  - More bank statement layouts
+  - Trip costs in other currencies
+
+Needs a paid service
+  - SMS codes to confirm mobile numbers
+  - Notifications on phones, once the site is online
+
+Needs a licence or an approved partner
+  - A wallet, or paying by UPI inside Cashlume
+  - Automatic bank data
+  - Recharging inside Cashlume
+  - Fetching CIBIL scores
+  - Storing card details
+
+==============================================================================
+END
+==============================================================================

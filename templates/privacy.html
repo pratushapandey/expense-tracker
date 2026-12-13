@@ -12,7 +12,7 @@
     </header>
 
     <div class="legal-card">
-        <p>This policy explains how Cashlume ("we", "us") collects, uses, shares and protects your personal data when you use our website and expense tracking service, including when you prepare a UPI payment.</p>
+        <p>This policy explains how Cashlume ("we", "us") collects, uses, shares and protects your personal data when you use our website and expense tracking service, including when you prepare a UPI payment, bank transfer or mobile recharge.</p>
         <p>It should be read together with our <a href="{{ url_for('terms') }}">Terms and Conditions</a>.</p>
 
         <nav class="legal-toc" aria-label="Contents">
@@ -52,11 +52,13 @@
             <li><strong>Net worth:</strong> the names, values, interest rates and payments of the savings, investments, loans and cards you add, and your total for each month.</li>
             <li><strong>Groups:</strong> the group's name and budget, the names of the people in it, shared costs and who paid. Everyone who joins a group can see all of this, so please add other people's names only if they would be happy with that.</li>
             <li><strong>Statements:</strong> if you import one, we read it to list your payments and then discard the file and its password. We save only the payments you tick.</li>
-            <li><strong>Sign-in security:</strong> the type of browser and device you use, when it was last active, and a log of security changes kept for about six months. If you use them, also your authenticator key, scrambled email codes and recovery codes and the public half of each passkey. Your fingerprint and face stay on your device and are never sent to us.</li>
+            <li><strong>Sign-in security:</strong> the type of browser and device you use, when it was last active, and a log of security changes kept for about six months. We also keep scrambled copies of the codes we email you and, if you use them, your authenticator key, scrambled recovery codes and the public half of each passkey. Your fingerprint and face stay on your device and are never sent to us.</li>
+            <li><strong>Sign-in approvals:</strong> if you use "Tap the number", we show the type of browser and device that is signing in to your other signed-in devices.</li>
             <li><strong>Technical information:</strong> your IP address, browser type and the pages you request. To stop people guessing passwords, we also keep your IP address and the email you typed for about an hour after a failed sign-in or a reset request.</li>
             <li><strong>Messages:</strong> what you send us when you contact support.</li>
         </ul>
         <p>Please do not enter card numbers, bank account numbers, PINs or passwords in your expense descriptions.</p>
+        <p>If you choose to save your password when your browser offers, your browser or password manager keeps it. We don't receive or control that copy.</p>
 
         <h2 id="payment-information">2. UPI Payments</h2>
         <p>Cashlume prepares a UPI payment and your own UPI app makes it. Your UPI PIN, card and bank details stay with that app and your bank. We never receive them, and we will never ask for a PIN, CVV or one-time password.</p>
@@ -73,13 +75,13 @@
         <h2 id="how-we-use-your-data">5. How We Use Your Data</h2>
         <p>We use your data to:</p>
         <ul>
-            <li>Create your account and sign you in.</li>
+            <li>Create your account and sign you in, including by emailing you a code to check that it is you and that the email address is yours.</li>
             <li>Save your expenses and show you totals, categories and summaries.</li>
             <li>Work out what is safe to spend and answer "Can I afford it?".</li>
             <li>Spot payments that repeat and estimate your balance for the next 30 days.</li>
             <li>Work out your health score, net worth, reports and what each person in a group owes. The score is only a guide for you. We do not share it or use it to make decisions about you.</li>
-            <li>Send you a password reset link when you ask for one, and an email when a new device signs in.</li>
-            <li>Email you when a single transaction you log is above an amount you choose. This starts on at ₹500. You can also turn on reminders about bills, recharges, card payments, pocket money or a low balance. You can turn all of these off on your Account page, and every one of these emails has a link to turn them off.</li>
+            <li>Send you a password reset link when you ask for one, and an email when a new device signs in or your email address is changed. These security emails can't be turned off.</li>
+            <li>Email you when a single transaction you log is above an amount you choose. This starts on at ₹500. You can also turn on reminders about bills, recharges, card payments, pocket money or a low balance. You can turn all of these off on your Account page, and every alert and reminder has a link to turn it off.</li>
             <li>Prevent fraud and keep the service secure.</li>
             <li>Answer your questions and send important service messages.</li>
             <li>Meet legal, tax and accounting duties.</li>
@@ -93,7 +95,9 @@
         <p>We share personal data only when needed, with:</p>
         <ul>
             <li><strong>Your UPI app</strong>, which receives the payment details when you open it from Cashlume.</li>
-            <li><strong>Service providers</strong> that host the service or send email for us, who may use the data only to provide those services.</li>
+            <li><strong>Our email provider</strong>, currently Google (Gmail), which delivers our emails. It receives your email address and what the email says: for example, your name, a sign-in code, or the amount and description in a transaction alert.</li>
+            <li><strong>Other service providers</strong> that host the service for us, who may use the data only to provide it.</li>
+            <li><strong>People in your groups</strong>, who can see the group's people, costs and who paid.</li>
             <li><strong>Anthropic</strong>, only if you turn on the money assistant.</li>
             <li><strong>Professional advisers and auditors</strong>, where needed for our business.</li>
             <li><strong>Authorities</strong>, where the law requires it or to investigate fraud.</li>
@@ -102,6 +106,7 @@
 
         <h2 id="third-party-services">8. Third Party Services</h2>
         <p>Cashlume loads its fonts from Google Fonts. When you open a page, your browser connects to Google's servers, which receive your IP address and basic browser information.</p>
+        <p>Exchange rates come from the European Central Bank through frankfurter.dev. Our server fetches them, so nothing about you is sent.</p>
         <p>Third parties, including Google and your UPI app, handle data under their own privacy policies. Please read those policies to understand their practices.</p>
 
         <h2 id="assistant">9. Money Assistant</h2>
@@ -113,11 +118,15 @@
         <p>We keep data only for as long as we need it:</p>
         <ul>
             <li>Account details and expense records: until you delete them. Deleting your account from your Account page removes them from our database straight away. Copies in backups, if our host makes them, are removed as those backups expire.</li>
+            <li>Emailed codes: they stop working after 10 minutes. The scrambled copy is removed when you use the code, or replaced when you ask for a new one.</li>
+            <li>Signed-in devices: removed after 30 days without use, or when you sign them out.</li>
+            <li>Groups: if you delete your account, your name and shared costs stay in groups that other people still use, so their balances stay right.</li>
+            <li>Feedback: if you delete your account, we keep the rating and message but remove the link to you.</li>
             <li>Support messages and technical logs: for as long as needed to resolve issues and keep the service secure.</li>
         </ul>
 
         <h2 id="security">11. Security</h2>
-        <p>Connections to our website are encrypted, passwords are hashed, and changing your password signs out your other devices. You can turn on two-step sign-in, use a passkey, sign out devices or freeze your account on the Security page. We use reasonable technical and organisational measures to protect your data. No method of storage or transmission is completely secure, so please use a strong password that you do not use elsewhere.</p>
+        <p>Connections to our website are encrypted, passwords are hashed, and changing your password signs out your other devices. After your password, we can ask for a code sent to your email, a code from an authenticator app, or a tap on a device where you are already signed in. On the Security page you can also use a passkey, sign out devices or freeze your account. Freezing and unfreezing need your password, and a code if two-step sign-in is on. We use reasonable technical and organisational measures to protect your data. No method of storage or transmission is completely secure, so please use a strong password that you do not use elsewhere.</p>
         <p>If a personal data breach affects you, we will notify you and the relevant authorities as the law requires.</p>
 
         <h2 id="your-rights">12. Your Rights</h2>
