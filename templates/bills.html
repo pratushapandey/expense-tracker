@@ -1,0 +1,66 @@
+{% extends "feature.html" %}
+{% block title %}Bills — Cashlume{% endblock %}
+
+{% set to_pay = bills | rejectattr('paid') | sum(attribute='amount') %}
+{% set total = bills | sum(attribute='amount') %}
+
+{% block content %}
+<div class="page">
+    <header class="page-head">
+        <h1>{% if to_pay %}{{ to_pay | rupees }} in bills to go{% elif bills %}Every bill is paid{% else %}Never miss a bill{% endif %}</h1>
+        <p>{% if bills %}{{ (total - to_pay) | rupees }} of {{ total | rupees }} paid this month. The rest is already set aside.{% else %}Tap the day a bill is due, name it, and its money is set aside for you.{% endif %}</p>
+        {% if bills %}<div class="wide-meter"><s style="width:{{ ((total - to_pay) / total * 100) | round(1) }}%"></s></div>{% endif %}
+    </header>
+
+    <div class="bills-grid">
+        <section class="calendar" aria-label="{{ today.strftime('%B %Y') }}">
+            <h2>{{ today.strftime('%B') }} <span>{{ today.year }}</span></h2>
+            <div class="calendar-days" id="calendar">
+                {% for name in ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun') %}<span aria-hidden="true">{{ name }}</span>{% endfor %}
+                {% for _ in range(blanks) %}<i></i>{% endfor %}
+                {% for day in range(1, last_day + 1) %}
+                {% set due = [] %}{% for b in bills if b.due.day == day %}{% set _ = due.append(b) %}{% endfor %}
+                <button type="button" data-day="{{ day }}" aria-pressed="false" class="{{ 'is-today' if day == today.day }}{{ ' is-past' if day < today.day }}"
+                        aria-label="{{ day }} {{ today.strftime('%B') }}{% for b in due %}, {{ b.name }} {{ b.amount | rupees }}{{ ' paid' if b.paid }}{% endfor %}">
+                    {{ day }}
+                    {% for b in due[:2] %}<em class="{{ 'is-paid' if b.paid else 'is-late' if b.days < 0 }}">{{ b.name }}</em>{% endfor %}
+                    {% if due | length > 2 %}<small>+{{ due | length - 2 }}</small>{% endif %}
+                </button>
+                {% endfor %}
+            </div>
+        </section>
+
+        <form method="POST" action="{{ url_for('add_bill') }}" id="bill-form" class="ticket" data-needs-login="bills">
+            {{ csrf_field() }}
+            <h2>New bill</h2>
+            <div class="quick quick-left" role="group" aria-label="Common bills">
+                {% for name in ('Rent', 'Phone', 'Electricity', 'Wi-Fi', 'Streaming') %}<button type="button" data-name="{{ name }}">{{ name }}</button>{% endfor %}
+            </div>
+            <label class="field">Name<input name="name" maxlength="40" placeholder="Phone recharge" autocomplete="off" required></label>
+            <div class="pair">
+                <label class="field">Amount<span class="money"><input name="amount" inputmode="decimal" placeholder="399" autocomplete="off" required></span></label>
+                <label class="field">Due day<input type="number" name="due_day" min="1" max="31" value="{{ today.day }}" required></label>
+            </div>
+            <p class="ticket-note" id="bill-note" role="status"></p>
+            <button class="button button-big">Add bill</button>
+        </form>
+    </div>
+
+    {% if bills %}
+    <section class="bill-cards" aria-label="Your bills">
+        {% for bill in bills %}
+        <article class="bill-card{{ ' is-paid' if bill.paid else ' is-late' if bill.days < 0 }}" data-day="{{ bill.due.day }}">
+            <div><h3>{{ bill.name }}</h3>
+                <p>{% if bill.paid %}✓ Paid{% elif bill.days < 0 %}⚠ Was due {{ bill.due | short_date }}{% elif bill.days == 0 %}⚠ Due today{% else %}Due in {{ bill.days }} day{{ '' if bill.days == 1 else 's' }}{% endif %}</p></div>
+            <strong>{{ bill.amount | rupees }}</strong>
+            <div class="row-actions">
+                {% if not bill.paid %}<form method="POST" action="{{ url_for('pay_bill', id=bill.id) }}">{{ csrf_field() }}<button class="button" aria-label="Mark {{ bill.name }} as paid">Mark paid</button></form>{% endif %}
+                <form method="POST" action="{{ url_for('delete_bill', id=bill.id) }}" data-confirm="Remove this bill?">{{ csrf_field() }}<button aria-label="Remove {{ bill.name }}">Remove</button></form>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/bills.js') }}"></script>{% endblock %}

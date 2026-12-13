@@ -1,0 +1,51 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Add an expense — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page add-page">
+    <form method="POST" action="{{ url_for('add_expense') }}" id="expense-form" class="add-form" data-needs-login="add-expense">
+        <h1>What did you spend?</h1>
+        {{ csrf_field() }}
+        <label class="giant"><span class="sr-only">Amount in rupees</span><input name="amount" inputmode="decimal" placeholder="250" autocomplete="off" value="{{ ui.plain(amount) }}" required autofocus></label>
+        <div class="quick" role="group" aria-label="Add to the amount">
+            {% for step in (10, 50, 100, 500) %}<button type="button" data-add="{{ step }}">+₹{{ step }}</button>{% endfor %}
+            <button type="button" data-add="0">Clear</button>
+        </div>
+        {{ ui.category_tiles(categories, chosen) }}
+        <div class="pair">
+            <label class="field">Note (optional)<input name="note" maxlength="80" autocomplete="off" placeholder="Lunch with Priya"></label>
+            <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label>
+        </div>
+        <div class="quick quick-left" role="group" aria-label="Pick a day">
+            <button type="button" data-day="{{ today }}">Today</button>
+            <button type="button" data-day="{{ yesterday }}">Yesterday</button>
+        </div>
+        <button class="button button-big">Add expense</button>
+    </form>
+
+    <aside class="receipt-side">
+        <div class="receipt" id="receipt" aria-hidden="true">
+            <i class="receipt-icon" id="receipt-icon"></i>
+            <strong id="receipt-amount">₹0</strong>
+            <dl>
+                <dt>For</dt><dd id="receipt-note"></dd>
+                <dt>Category</dt><dd id="receipt-category"></dd>
+                <dt>Date</dt><dd id="receipt-date"></dd>
+            </dl>
+            <span class="receipt-code"></span>
+        </div>
+        {% if recent %}
+        <div class="just-added">
+            <h2>Just added</h2>
+            <ul class="rows">
+                {% for e in recent[:3] %}
+                <li>{{ ui.badge(e.category, categories[e.category]) }}<div><b>{{ e.note or e.category }}</b><small>{{ e.date | short_date }}</small></div><strong>{{ e.amount | rupees }}</strong></li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </aside>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/add.js') }}"></script>{% endblock %}

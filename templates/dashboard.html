@@ -1,0 +1,64 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Dashboard — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page">
+    <header class="page-head"><h1>{% if user %}Hi {{ user.name.split()[0] }}{% else %}Your money, at a glance{% endif %}</h1></header>
+    <div class="bento">
+        <a class="tile tile-ink tile-safe" href="{{ url_for('safe_to_spend') }}">
+            {% if summary %}
+            <h2>{{ "Over today's share by" if summary.today < 0 else "Safe to spend today" }}</h2>
+            <strong data-count="{{ summary.today | abs }}">{{ summary.today | abs | rupees }}</strong>
+            <p>{{ summary.left | rupees }} left for {{ summary.days_after + 1 }} day{{ '' if summary.days_after == 0 else 's' }}</p>
+            {% else %}
+            <h2>Safe to spend today</h2><strong>₹ ?</strong><p>Set a budget to see your number</p>
+            {% endif %}
+        </a>
+
+        <form class="tile tile-amber" action="{{ url_for('afford') }}">
+            <h2>Can I afford it?</h2>
+            <label class="money"><span class="sr-only">Price in rupees</span><input name="amount" inputmode="decimal" placeholder="1,500" autocomplete="off" required></label>
+            <button class="button">Check</button>
+        </form>
+
+        <section class="tile tile-add">
+            <h2><a href="{{ url_for('add_expense') }}">Add an expense</a></h2>
+            <div>{% for name, color in categories.items() %}<a href="{{ url_for('add_expense', category=name) }}" style="--c:{{ color }}">{{ ui.icon(name) }}{{ name }}</a>{% endfor %}</div>
+        </section>
+
+        <a class="tile tile-chart" href="{{ url_for('charts') }}">
+            <h2>Spent this month</h2><strong>{{ total | rupees }}</strong>
+            {% set peak = [daily | max, 1] | max %}
+            <div class="mini-bars" aria-hidden="true">{% for amount in daily %}<i style="--h:{{ [(amount / peak * 100) | round(1), 4] | max }}%"></i>{% endfor %}</div>
+        </a>
+
+        <a class="tile tile-lilac" href="{{ url_for('bills') }}">
+            <h2>Next bill</h2>
+            {% if next_bill %}<strong>{{ next_bill.amount | rupees }}</strong><p>{{ next_bill.name }}, {% if next_bill.days < 0 %}was due {{ next_bill.due | short_date }}{% elif next_bill.days == 0 %}due today{% else %}due in {{ next_bill.days }} day{{ '' if next_bill.days == 1 else 's' }}{% endif %}</p>
+            {% elif bill_count %}<strong>All paid</strong><p>Nothing else due this month</p>
+            {% else %}<strong>None yet</strong><p>Add rent, phone or Wi-Fi</p>{% endif %}
+        </a>
+
+        <a class="tile tile-purple" href="{{ url_for('pay') }}"><h2>Pay with UPI</h2><svg class="qr-art" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM6 6h1v1H6z"/></svg><p>Scan, check, then pay</p></a>
+
+        <a class="tile tile-split" href="{{ url_for('split') }}"><h2>Split with friends</h2><div class="faces" aria-hidden="true"><i>A</i><i>R</i><i>S</i><i>+</i></div><p>Share a bill in one scan</p></a>
+
+        <a class="tile tile-export" href="{{ url_for('export') }}"><h2>Download your data</h2><div class="mini-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>Every expense in a CSV file</p></a>
+
+        <a class="tile tile-budget" href="{{ url_for('limits') }}">
+            <h2>Category limits</h2>
+            {% if limits %}
+            <ul>{% for name, limit in limits.items() %}{% set used = spent.get(name, 0) %}<li><span>{{ name }}</span><b>{% if used > limit %}⚠ {{ (used - limit) | rupees }} over{% else %}{{ (limit - used) | rupees }} left{% endif %}</b><u><s style="width:{{ [used / limit * 100, 100] | min | round(1) }}%;--c:{{ categories[name] }}"></s></u></li>{% endfor %}</ul>
+            {% else %}<p>Put a cap on takeaways, shopping or anything else.</p>{% endif %}
+        </a>
+    </div>
+
+    {% if recent %}
+    <section class="panel">
+        <div class="panel-head"><h2>Latest expenses</h2><a class="text-link" href="{{ url_for('charts') }}">See all</a></div>
+        <ul class="rows">{% for e in recent %}<li>{{ ui.badge(e.category, categories[e.category]) }}<div><b>{{ e.note or e.category }}</b><small>{{ e.category }} · {{ e.date | short_date }}</small></div><strong>{{ e.amount | rupees }}</strong></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

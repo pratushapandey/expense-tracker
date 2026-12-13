@@ -1,0 +1,50 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Split with friends — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page">
+    <form method="POST" action="{{ url_for('split') }}" id="split-form" class="split-stage" data-needs-login="split">
+        {{ csrf_field() }}
+        {% if expense %}<input type="hidden" name="expense_id" value="{{ expense.id }}">{% endif %}
+        <div class="table-wrap">
+            <div class="table" id="table">
+                <svg viewBox="0 0 200 200" aria-hidden="true" id="table-ring"></svg>
+                <div class="table-text"><span>Each friend pays</span><strong id="split-share">₹0</strong></div>
+                <div id="people-dots" aria-hidden="true"></div>
+            </div>
+            <div class="stepper">
+                <button type="button" data-step="-1" aria-label="One person fewer">−</button>
+                <label><input type="number" name="people" id="split-people" min="2" max="20" value="4" required><span>people, with you</span></label>
+                <button type="button" data-step="1" aria-label="One person more">+</button>
+            </div>
+        </div>
+
+        <div class="split-card">
+            <h1>{% if expense %}Split {{ expense.note or expense.category }}{% else %}Split it, skip the awkward bit{% endif %}</h1>
+            <label class="field">Total bill<span class="money"><input name="amount" id="split-amount" inputmode="decimal" placeholder="1,240" autocomplete="off" value="{{ ui.plain(expense.amount) if expense }}" required{% if expense %} readonly{% endif %}></span></label>
+            {% if not expense %}
+            <label class="field">What was it for?<input name="note" maxlength="60" autocomplete="off" placeholder="Pizza night"></label>
+            <label class="field">Category<select name="category">{% for name in categories %}<option>{{ name }}</option>{% endfor %}</select></label>
+            {% endif %}
+            <label class="field">Your UPI ID, so friends can pay you<input id="split-upi" placeholder="name@bank" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <p class="form-error" id="split-error" role="alert" hidden></p>
+            <div class="split-buttons">
+                <button type="button" class="button button-light" id="split-show">Show QR code</button>
+                <button class="button">{{ 'Keep only my share' if expense else 'Log my share' }}</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<dialog class="qr-dialog" id="split-dialog" aria-labelledby="qr-title">
+    <h2 id="qr-title">Scan to pay <span id="qr-share"></span></h2>
+    <canvas id="split-qr" role="img" aria-label="UPI QR code for each friend's share"></canvas>
+    <p>Pass your phone around. Any UPI app can scan this.</p>
+    <form method="dialog"><button class="button">Done</button></form>
+</dialog>
+{% endblock %}
+{% block page_script %}
+<script src="{{ url_for('static', filename='js/qr.js') }}"></script>
+<script src="{{ url_for('static', filename='js/split.js') }}"></script>
+{% endblock %}

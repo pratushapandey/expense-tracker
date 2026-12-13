@@ -1,0 +1,42 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Can I afford it? — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page page-mood" id="afford-page" data-level="info"{% if summary %} data-left="{{ summary.left }}" data-today="{{ summary.today }}" data-after="{{ summary.days_after }}"{% endif %}>
+    <section class="afford-center">
+        <h1>Can I afford it?</h1>
+        <form id="afford" data-needs-login="can-i-afford-it">
+            <label class="giant"><span class="sr-only">Price in rupees</span><input id="afford-amount" inputmode="decimal" placeholder="1,500" autocomplete="off" value="{{ ui.plain(amount) }}" required autofocus></label>
+            <div class="quick" role="group" aria-label="Common prices">
+                {% for price in (200, 500, 1500, 5000, 20000) %}<button type="button" data-price="{{ price }}">{{ (price * 100) | rupees }}</button>{% endfor %}
+            </div>
+            <button class="button button-big">Check it</button>
+        </form>
+        <div class="answer" role="status">
+            <strong id="answer-word"></strong>
+            <p id="answer-text">Type a price or tap one. The page gives you the answer.</p>
+            {% if user and not summary %}<a class="button" href="{{ url_for('safe_to_spend') }}">Set my monthly budget</a>{% endif %}
+        </div>
+    </section>
+
+    {% if summary %}
+    <section class="before-after" id="before-after">
+        <div>
+            <h2>Today</h2>
+            <p><span>Safe to spend now</span><b>{{ [summary.today, 0] | max | rupees }}</b></p>
+            <u><s id="today-bar"></s></u>
+            <p><span>After buying it</span><b id="today-after"></b></p>
+        </div>
+        <div>
+            <h2>Rest of the month</h2>
+            <p><span>Left now</span><b>{{ [summary.left, 0] | max | rupees }}</b></p>
+            <u><s id="month-bar"></s></u>
+            <p><span>After buying it</span><b id="month-after"></b></p>
+        </div>
+        <a class="button button-light" id="log-it" href="{{ url_for('add_expense') }}">I bought it, log it</a>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/afford.js') }}"></script>{% endblock %}

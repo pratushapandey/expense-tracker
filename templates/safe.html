@@ -1,0 +1,72 @@
+{% extends "feature.html" %}
+{% block title %}Safe to spend today — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page" id="safe"{% if summary %} data-left="{{ summary.left }}" data-today="{{ summary.today }}" data-daily="{{ summary.daily }}" data-after="{{ summary.days_after }}"{% endif %}>
+    {% if not summary %}
+    <section class="stage stage-ink start">
+        <div>
+            <h1>What can you spend today?</h1>
+            <p>Start with your monthly budget, bills included. Cashlume shares it out across the days you have left.</p>
+        </div>
+        <form method="POST" action="{{ url_for('set_budget') }}" id="budget-form" data-needs-login="safe-to-spend">
+            {{ csrf_field() }}
+            <label class="giant"><span class="sr-only">Monthly budget in rupees</span><input name="monthly_budget" inputmode="decimal" placeholder="30,000" autocomplete="off" required data-paired="start-range"></label>
+            <input class="slider" type="range" id="start-range" min="5000" max="150000" step="1000" value="30000" aria-label="Monthly budget">
+            <button class="button button-amber">Show my number</button>
+        </form>
+    </section>
+    {% else %}
+    {% set over = summary.today < 0 %}
+    <section class="stage stage-ink safe-stage">
+        <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="53" pathLength="100"/>
+                <circle class="ring-value" cx="60" cy="60" r="53" pathLength="100" id="safe-ring"/>
+            </svg>
+            <div class="ring-text">
+                <h1>{% if over %}Over today's share by{% else %}Safe to spend today{% endif %}</h1>
+                <strong data-count="{{ summary.today | abs }}">{{ summary.today | abs | rupees }}</strong>
+                <span>of {{ summary.daily | rupees }} for today</span>
+            </div>
+        </div>
+        <div class="what-if">
+            <h2>What if you spend more today?</h2>
+            <output id="what-amount" for="what-range">₹0</output>
+            <input class="slider slider-amber" type="range" id="what-range" min="0" max="{{ [summary.left // 100, 0] | max }}" value="0" aria-label="Extra spending today in rupees"{% if summary.left <= 0 %} disabled{% endif %}>
+            <p id="what-result" role="status"></p>
+        </div>
+    </section>
+
+    <section class="equation" aria-label="How your number is worked out">
+        <div><span>Monthly budget</span><strong>{{ user.monthly_budget | rupees }}</strong></div>
+        <b aria-label="minus">−</b>
+        <div><span>Already spent</span><strong>{{ (user.monthly_budget - summary.left - summary.unpaid) | rupees }}</strong></div>
+        <b aria-label="minus">−</b>
+        <a href="{{ url_for('bills') }}"><span>Bills to pay</span><strong>{{ summary.unpaid | rupees }}</strong></a>
+        <b aria-label="equals">=</b>
+        <div class="is-answer"><span>Left for {{ summary.days_after + 1 }} day{{ '' if summary.days_after == 0 else 's' }}</span><strong>{{ summary.left | rupees }}</strong></div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Your month, day by day</h2>
+            <p class="day-read" id="day-read" role="status">Everyday spending, without bills</p>
+        </div>
+        {% set peak = [days | max, summary.daily, 1] | max %}
+        <div class="month-strip">
+            {% for spent in days %}
+            {% set future = loop.index > today.day %}
+            <button type="button" class="{{ 'is-future' if future else 'is-today' if loop.index == today.day }}"
+                    data-read="{{ loop.index }} {{ today.strftime('%b') }}: {% if future %}{{ summary.daily | rupees }} a day to spend{% else %}{{ spent | rupees }} spent{% endif %}"
+                    aria-label="{{ loop.index }} {{ today.strftime('%B') }}: {% if future %}{{ summary.daily | rupees }} a day to spend{% else %}{{ spent | rupees }} spent{% endif %}">
+                <i style="--h:{{ ((summary.daily if future else spent) / peak * 100) | round(1) }}%"></i><span>{{ loop.index }}</span>
+            </button>
+            {% endfor %}
+        </div>
+        <p class="key"><span class="key-past">Spent</span><span class="key-today">Today</span><span class="key-future">Still to come</span></p>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/safe.js') }}"></script>{% endblock %}

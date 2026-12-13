@@ -2,91 +2,248 @@
 
 {% block title %}Cashlume — Track Every Rupee{% endblock %}
 
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
 {% block content %}
 
-<section class="hero">
-    <div class="hero-inner">
-        <div class="hero-badge">Personal Finance Tracker</div>
-        <h1 class="hero-title">
-            Know where your<br>
-            <em>money goes</em>
-        </h1>
-        <p class="hero-subtitle">
-            Log expenses, understand your spending patterns,
-            and take control of your financial life —
-            one transaction at a time.
-        </p>
-        <div class="hero-actions">
-            <a href="{{ url_for('register') }}" class="btn-primary">Start tracking free</a>
-            <a href="{{ url_for('login') }}" class="btn-ghost">Sign in</a>
+<section class="intro">
+    <svg class="intro-blob intro-blob-top" viewBox="0 0 312 280" aria-hidden="true"><path d="M0 0H311C306 30 285 75 234 100C196 120 165 130 140 140C100 152 72 168 60 180C35 205 25 225 21 240C14 258 8 270 0 280Z"/></svg>
+    <svg class="intro-blob intro-blob-right" viewBox="670 745 182 415" preserveAspectRatio="none" aria-hidden="true"><path d="M852 750C805 777 770 799 742 820C712 843 696 865 688 880C670 915 676 1000 688 1038C698 1058 715 1070 736 1080C757 1090 785 1103 809 1120C830 1134 843 1147 852 1160Z"/></svg>
+    <svg class="intro-blob intro-blob-bottom" viewBox="602 1694 250 152" aria-hidden="true"><path d="M852 1695C800 1711 760 1725 727 1740C690 1757 660 1777 636 1800C620 1816 610 1830 604 1846H852Z"/></svg>
+
+    <div class="intro-inner">
+        <img class="intro-wallet" src="{{ url_for('static', filename='images/hero-wallet.webp') }}" width="330" height="260" alt="">
+        <h1 class="intro-title">Track Your<br>Expenses</h1>
+        <p class="intro-tagline">Take Control of Your Money</p>
+        <p class="intro-text">Know what's safe to spend today,<br>before you spend it.</p>
+        <img class="intro-scene" src="{{ url_for('static', filename='images/hero-scene.webp') }}" width="852" height="685"
+             alt="Phone showing total expenses of ₹12,540 and recent food, shopping and travel transactions, beside a piggy bank, a calendar and a stack of coins">
+        <div class="intro-actions">
+            <a href="{{ url_for('register') }}" class="intro-cta">
+                Get Started
+                <svg viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13H30M19 2L30 13L19 24"/></svg>
+            </a>
+            <a href="{{ url_for('login') }}" class="intro-signin">Sign in</a>
         </div>
+        <div class="intro-links">
+            <button type="button" class="intro-more intro-watch" id="video-open" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M9.5 7.5v9l7-4.5z"/></svg>
+                See how it works
+            </button>
+            <a href="#features" class="intro-more">Learn More</a>
+        </div>
+        <div class="intro-dots" aria-hidden="true"><span></span><span></span><span></span></div>
     </div>
-    <div class="hero-visual">
-        <div class="mock-card">
-            <div class="mock-card-header">
-                <span class="mock-label">March 2026</span>
-                <span class="mock-total">₹12,450</span>
+</section>
+
+<section id="features" class="lp">
+    <div class="lp-inner">
+        <header class="why-head" data-reveal>
+            <h2>Other apps show what you spent. <span>Cashlume tells you what you can.</span></h2>
+        </header>
+
+        <article class="why" data-reveal>
+            <div>
+                <p class="lp-kicker">Safe to spend</p>
+                <h3>One number to check each morning</h3>
+                <p>Cashlume takes your budget, sets your bills aside and shares the rest across the days left in the month.</p>
+                <ul>
+                    <li>Updates each time you log something</li>
+                    <li>Bills are covered before you spend</li>
+                    <li>Overspend today and tomorrow adjusts</li>
+                </ul>
+                <a href="{{ url_for('safe_to_spend') }}">Get my number</a>
             </div>
-            <div class="mock-bars">
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Bills</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar" style="width: 72%"></div>
-                    </div>
-                    <span class="mock-amt">₹4,500</span>
+            <div class="why-art why-art-dark" aria-hidden="true">
+                <div class="art-number"><span>Safe to spend today</span><strong>₹842</strong><small>₹15,156 left this month</small></div>
+                <div class="art-days">{% for height in [62, 48, 80, 55, 38, 70, 100] %}<i style="height:{{ height }}%"></i>{% endfor %}</div>
+            </div>
+        </article>
+
+        <article class="why" data-reveal>
+            <div>
+                <p class="lp-kicker">Check before you pay</p>
+                <h3>Know before you pay, not after</h3>
+                <p>Scan a UPI code and see what the payment does to your month while you can still change your mind.</p>
+                <ul>
+                    <li>Scan a QR code or type a UPI ID</li>
+                    <li>Pay in the UPI app you already use</li>
+                    <li>Confirm it, and it's logged for you</li>
+                </ul>
+                <a href="{{ url_for('pay') }}">Try UPI payments</a>
+            </div>
+            <div class="why-art why-art-warm" aria-hidden="true">
+                <div class="art-pay"><span>Paying Sneaker Store</span><strong>₹2,499</strong><p>You can, but it's more than today's share. You'd have ₹744 a day for the rest of the month.</p><div><i>Not now</i><i>Pay</i></div></div>
+            </div>
+        </article>
+
+        <article class="why" data-reveal>
+            <div>
+                <p class="lp-kicker">Bills and friends</p>
+                <h3>No surprise bills. No awkward reminders.</h3>
+                <p>See what's due before it's late, and let friends pay their share by scanning your screen.</p>
+                <ul>
+                    <li>Rent, recharges and subscriptions in one list</li>
+                    <li>Split any expense between up to 20 people</li>
+                    <li>Only your share counts towards your budget</li>
+                </ul>
+                <a href="{{ url_for('bills') }}">Add my bills</a>
+            </div>
+            <div class="why-art why-art-light" aria-hidden="true">
+                <ul class="art-bills">
+                    <li><b>Electricity</b><span>Due in 3 days</span><strong>₹1,499</strong></li>
+                    <li><b>Phone</b><span>Due in 7 days</span><strong>₹399</strong></li>
+                    <li class="art-split"><b>Pizza night</b><span>Split 4 ways</span><strong>₹310 each</strong></li>
+                </ul>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section id="preview" class="lp lp-preview">
+    <div class="lp-inner">
+        <header class="lp-head" data-reveal>
+            <p class="lp-kicker">See it in action</p>
+            <h2>Every rupee, right where you can see it</h2>
+            <p>Switch between a week, a month and a year. Hover or tap a bar to see what was behind it.</p>
+        </header>
+
+        <div class="dash" id="dash" data-reveal>
+            <div class="dash-bar">
+                <div class="dash-tabs" role="group" aria-label="Time period">
+                    <button type="button" data-range="week" aria-pressed="false">Week</button>
+                    <button type="button" data-range="month" aria-pressed="true">Month</button>
+                    <button type="button" data-range="year" aria-pressed="false">Year</button>
                 </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Food</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-2" style="width: 52%"></div>
-                    </div>
-                    <span class="mock-amt">₹3,200</span>
+                <span class="dash-note">Sample data</span>
+            </div>
+
+            <div class="dash-stats">
+                <div class="dash-stat dash-stat-main"><span>Total spent</span><strong data-stat="total"></strong></div>
+                <div class="dash-stat"><span>Daily average</span><strong data-stat="average"></strong></div>
+                <div class="dash-stat"><span>Top category</span><strong data-stat="top"></strong></div>
+                <div class="dash-stat"><span data-stat="left-label"></span><strong data-stat="left"></strong></div>
+            </div>
+
+            <div class="dash-grid">
+                <div class="dash-card dash-trend">
+                    <h3>Spending over time</h3>
+                    <div class="chart" id="trend"></div>
                 </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Health</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-3" style="width: 33%"></div>
-                    </div>
-                    <span class="mock-amt">₹2,050</span>
+                <div class="dash-card">
+                    <h3>Where it goes</h3>
+                    <div class="split" id="split" aria-hidden="true"></div>
+                    <ul class="split-list" id="split-list"></ul>
                 </div>
-                <div class="mock-bar-row">
-                    <span class="mock-cat">Transport</span>
-                    <div class="mock-bar-track">
-                        <div class="mock-bar mock-bar-4" style="width: 28%"></div>
-                    </div>
-                    <span class="mock-amt">₹1,800</span>
+                <div class="dash-card dash-budgets">
+                    <h3>Budgets</h3>
+                    <ul class="meters" id="meters"></ul>
                 </div>
             </div>
+
+            <details class="dash-table">
+                <summary>View as a table</summary>
+                <div class="dash-table-scroll"><table id="dash-table"></table></div>
+            </details>
+        </div>
+        <noscript><p class="lp-noscript">Turn on JavaScript to see the interactive preview.</p></noscript>
+    </div>
+</section>
+
+<section class="lp lp-save">
+    <div class="lp-inner lp-save-inner">
+        <div data-reveal>
+            <p class="lp-kicker">Try it</p>
+            <h2>Small cuts add up fast</h2>
+            <p>One less coffee, one less delivery fee. Drag the slider to see what skipping a small daily expense is worth.</p>
+            <label class="save-label" for="save-range">I could skip <output id="save-day" for="save-range">₹200</output> a day</label>
+            <input type="range" id="save-range" min="20" max="500" step="10" value="200">
+            <div class="save-ends" aria-hidden="true"><span>₹20</span><span>₹500</span></div>
+        </div>
+        <div class="save-card" data-reveal>
+            <span>In one year you'd keep</span>
+            <strong id="save-year">₹73,000</strong>
+            <div class="save-bars" id="save-bars" aria-hidden="true"></div>
+            <div class="save-ends" aria-hidden="true"><span>Month 1</span><span>Month 12</span></div>
         </div>
     </div>
 </section>
 
-<section class="features">
-    <div class="features-inner">
-        <div class="feature-card">
-            <div class="feature-icon">₹</div>
-            <h3 class="feature-title">Log expenses instantly</h3>
-            <p class="feature-body">Add any expense in seconds. Category, amount, date, description — all in one simple form.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon">◎</div>
-            <h3 class="feature-title">Understand your patterns</h3>
-            <p class="feature-body">See exactly where your money goes with category breakdowns and monthly summaries.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon">◷</div>
-            <h3 class="feature-title">Filter by time period</h3>
-            <p class="feature-body">View your spending for any date range — last week, last month, or a custom period.</p>
+<section class="lp">
+    <div class="lp-inner lp-compare">
+        <header class="why-head" data-reveal>
+            <h2>Keep your UPI app. <span>Add the part it's missing.</span></h2>
+        </header>
+        <div class="compare-scroll" data-reveal>
+            <table class="compare">
+                <thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Cashlume</th><th scope="col">Typical UPI app</th><th scope="col">Spreadsheet</th></tr></thead>
+                <tbody>
+                    {% for feature, upi, sheet, us in [
+                        ('Shows what you spent', 'Payments made in it', 'If you type it in', 'Yes'),
+                        ('Tells you what is safe to spend today', 'No', 'If you build it', 'Yes'),
+                        ('Checks your budget before you pay', 'No', 'No', 'Yes'),
+                        ('Sets bills aside for you', 'No', 'If you build it', 'Yes'),
+                        ('Moves the money', 'Yes', 'No', 'Through your UPI app'),
+                    ] %}
+                    <tr><th scope="row">{{ feature }}</th><td>{{ us }}</td><td>{{ upi }}</td><td>{{ sheet }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 </section>
 
-<section class="cta-section">
-    <div class="cta-inner">
-        <h2 class="cta-title">Ready to take control?</h2>
-        <p class="cta-body">Join thousands of people who track their expenses with Cashlume.</p>
-        <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
+<section class="lp lp-faq">
+    <div class="lp-inner">
+        <h2 data-reveal>Good questions to ask first</h2>
+        <div data-reveal>
+            <details><summary>Does Cashlume hold or move my money?</summary><p>No. Payments happen in your own UPI app, with your own PIN. Cashlume prepares the payment and keeps the record.</p></details>
+            <details><summary>Can it see my bank account?</summary><p>No. It only knows what you add or confirm, so cash counts too.</p></details>
+            <details><summary>How is "safe to spend" worked out?</summary><p>Your monthly budget, minus what you've spent and the bills you still have to pay, divided by the days left in the month.</p></details>
+            <details><summary>What if I forget to log something?</summary><p>Add it later with the date you spent it. Your number corrects itself straight away.</p></details>
+            <details><summary>Does the QR scanner work on every phone?</summary><p>It works in Chrome on Android. If your browser can't scan, type the UPI ID instead.</p></details>
+            <details><summary>Can I leave and take my data with me?</summary><p>Yes. Download all your expenses as a CSV file, then delete your account from the Account page.</p></details>
+        </div>
     </div>
 </section>
 
+<section class="lp lp-cta">
+    <div class="lp-cta-panel" data-reveal>
+        <img src="{{ url_for('static', filename='images/hero-wallet.webp') }}" width="330" height="260" alt="" loading="lazy">
+        <h2>Ready to take control?</h2>
+        <p>Create your free account, set a budget and see your number for today.</p>
+        <a href="{{ url_for('register') }}" class="lp-button">Create free account</a>
+    </div>
+</section>
+
+<dialog class="video-modal" id="video-modal" aria-labelledby="video-title">
+    <div class="video-modal-box">
+        <div class="video-modal-head">
+            <h2 id="video-title">How Cashlume works</h2>
+            <button type="button" class="video-modal-close" id="video-close" aria-label="Close video">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+        </div>
+        <video id="video-player" controls playsinline preload="none" width="1920" height="1080"
+               poster="{{ url_for('static', filename='images/how-it-works-poster.webp') }}">
+            <source src="{{ url_for('static', filename='video/how-it-works.mp4') }}" type="video/mp4">
+            Your browser can't play this video.
+        </video>
+        <div class="video-speed" role="group" aria-label="Playback speed">
+            <span>Speed</span>
+            <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
+            <button type="button" data-speed="2" aria-pressed="false">2×</button>
+        </div>
+    </div>
+</dialog>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/landing.js') }}"></script>
 {% endblock %}

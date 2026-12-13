@@ -1,3 +1,13 @@
+{%- macro features_menu() %}
+<details class="nav-menu" id="features-menu">
+    <summary>Features</summary>
+    <ul>
+        {% for slug, item in features.items() %}
+        <li><a href="{{ url_for(item.page) }}"{% if request.endpoint == item.page %} aria-current="page"{% endif %}><b>{{ item.name }}</b><span>{{ item.about }}</span></a></li>
+        {% endfor %}
+    </ul>
+</details>
+{% endmacro -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,22 +20,34 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
 </head>
-<body>
+<body{% if not user %} data-guest{% endif %}>
 
-    <nav class="navbar">
+    <nav class="navbar{% if user %} is-signed-in{% endif %}">
         <div class="nav-inner">
-            <a href="{{ url_for('landing') }}" class="nav-brand">
+            <a href="{{ url_for('landing') }}" class="nav-brand" aria-label="Cashlume home">
                 <span class="brand-icon">◈</span>
                 <span class="brand-name">Cashlume</span>
             </a>
             <div class="nav-links">
-                <a href="{{ url_for('login') }}">Sign in</a>
-                <a href="{{ url_for('register') }}" class="nav-cta">Get started</a>
+                {% if user %}
+                <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
+                {{ features_menu() }}
+                <a href="{{ url_for('profile') }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>Account</a>
+                <form class="nav-in-menu" method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button>Log out</button></form>
+                {% else %}
+                <a href="{{ url_for('landing') }}" class="nav-home"{% if request.endpoint == 'landing' %} aria-current="page"{% endif %}>Home</a>
+                {{ features_menu() }}
+                <a href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
+                <a href="{{ url_for('terms') }}" class="nav-terms"{% if request.endpoint == 'terms' %} aria-current="page"{% endif %}>Terms</a>
+                {% endif %}
             </div>
         </div>
     </nav>
 
     <main class="main-content">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
 

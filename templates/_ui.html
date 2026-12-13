@@ -1,0 +1,25 @@
+{# Small pieces shared by the feature pages. #}
+{% set paths = {
+    "Food": "M5 3v6a3 3 0 0 0 6 0V3M8 3v18M18 21V3c-2.5 1.5-3.5 5-3.5 8.5H18",
+    "Shopping": "M5.5 8h13L20 21H4zM9 11V7a3 3 0 0 1 6 0v4",
+    "Travel": "M4 17v-5l2-5.5h12l2 5.5v5zM4 12h16M7 17v2.5M17 17v2.5M7.5 14.5h.01M16.5 14.5h.01",
+    "Bills": "M6 3v18l3-2 3 2 3-2 3 2V3zM9 8h6M9 12h6",
+    "Health": "M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11z",
+    "Other": "M6 12h.01M12 12h.01M18 12h.01",
+} %}
+
+{% macro icon(name) %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>{% endmacro %}
+
+{% macro badge(name, color) %}<i class="badge" style="--c:{{ color }}">{{ icon(name) }}</i>{% endmacro %}
+
+{# Paise as plain text for an input: 125050 becomes 1250.50 #}
+{% macro plain(paise) %}{% if paise %}{{ paise // 100 if paise % 100 == 0 else '%.2f' | format(paise / 100) }}{% endif %}{% endmacro %}
+
+{% macro category_tiles(categories, chosen) %}
+<fieldset class="tiles">
+    <legend>Category</legend>
+    {% for name, color in categories.items() %}
+    <label style="--c:{{ color }}"><input type="radio" name="category" value="{{ name }}"{% if name == chosen %} checked{% endif %}><span>{{ icon(name) }}{{ name }}</span></label>
+    {% endfor %}
+</fieldset>
+{% endmacro %}

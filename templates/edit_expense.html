@@ -1,0 +1,21 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Edit expense — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page page-narrow">
+    <form method="POST" class="panel">
+        <h1>Edit expense</h1>
+        {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+        {{ csrf_field() }}
+        <label class="field">Amount<span class="money"><input name="amount" inputmode="decimal" value="{{ request.form.get('amount', ui.plain(expense.amount)) }}" required></span></label>
+        {{ ui.category_tiles(categories, request.form.get('category', expense.category)) }}
+        <div class="pair">
+            <label class="field">Note (optional)<input name="note" maxlength="80" value="{{ request.form.get('note', expense.note) }}"></label>
+            <label class="field">Date<input type="date" name="date" value="{{ request.form.get('date', expense.date) }}" max="{{ today }}" required></label>
+        </div>
+        <button class="button">Save changes</button>
+        <a class="text-link" href="{{ url_for('charts') }}">Cancel</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Budget and limits — Cashlume{% endblock %}
+
+{% block content %}
+<form method="POST" class="page" id="limits-form" data-needs-login="budget">
+    {{ csrf_field() }}
+    <section class="stage stage-lilac budget-stage">
+        <div class="budget-top">
+            <h1>Give every rupee a job</h1>
+            <label class="giant"><span>Each month I can spend</span><input name="monthly_budget" inputmode="decimal" placeholder="30000" autocomplete="off" value="{{ ui.plain(user.monthly_budget) if user else '' }}" required data-paired="monthly-range"></label>
+            <input class="slider" type="range" id="monthly-range" min="1000" max="150000" step="500" value="30000" aria-label="Monthly budget">
+        </div>
+        <div class="jar" id="jar" aria-hidden="true">
+            {% for name, color in categories.items() %}<s data-part="{{ name }}" style="--c:{{ color }}"><span>{{ name }}</span></s>{% endfor %}
+        </div>
+        <p class="jar-text" id="jar-text" role="status"></p>
+    </section>
+
+    <section class="limit-cards">
+        {% for name, color in categories.items() %}
+        <div class="limit-card" style="--c:{{ color }}" data-name="{{ name }}" data-spent="{{ spent.get(name, 0) }}">
+            <div>{{ ui.badge(name, color) }}<h2>{{ name }}</h2>
+                <label class="money"><span class="sr-only">{{ name }} limit in rupees</span><input name="limit_{{ name }}" inputmode="decimal" autocomplete="off" placeholder="No limit" value="{{ ui.plain(limits.get(name)) }}" data-paired="range-{{ name }}"></label></div>
+            <input class="slider" type="range" id="range-{{ name }}" min="0" max="30000" step="100" value="0" aria-label="{{ name }} limit">
+            <p>{% if user %}{{ spent.get(name, 0) | rupees }} spent this month<b></b>{% else %}Slide to set a limit<b></b>{% endif %}</p>
+        </div>
+        {% endfor %}
+    </section>
+    <div class="save-bar"><button class="button button-big">Save budget</button></div>
+</form>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/budget.js') }}"></script>{% endblock %}

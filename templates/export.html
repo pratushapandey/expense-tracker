@@ -1,0 +1,30 @@
+{% extends "feature.html" %}
+{% block title %}Download your data — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page export-page">
+    <form action="{{ url_for('export_expenses') }}" id="export-form" class="export-form" data-needs-login="export">
+        <h1>Your data, yours to keep</h1>
+        <p>Get your expenses as a CSV file that opens in Excel, Google Sheets or Numbers.</p>
+        <div class="pair">
+            <label class="field">From<input type="date" name="from" value="{{ earliest }}" max="{{ today }}" required></label>
+            <label class="field">To<input type="date" name="to" value="{{ today }}" max="{{ today }}" required></label>
+        </div>
+        <label class="field">Category<select name="category"><option value="">All categories</option>{% for name in categories %}<option>{{ name }}</option>{% endfor %}</select></label>
+        <button class="button button-big">Download <span id="export-count"></span></button>
+    </form>
+
+    <div class="sheet-wrap">
+        <div class="sheet">
+            <div class="sheet-bar"><b>cashlume-expenses.csv</b>{% if not user %}<span>Sample data</span>{% endif %}</div>
+            <table>
+                <thead><tr><th>Date</th><th>Category</th><th>Amount</th><th>Note</th></tr></thead>
+                <tbody id="sheet-rows"></tbody>
+                <tfoot><tr><td colspan="2" id="sheet-more"></td><td id="sheet-total"></td><td></td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+    <script type="application/json" id="export-data">{{ rows | tojson }}</script>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/export.js') }}"></script>{% endblock %}

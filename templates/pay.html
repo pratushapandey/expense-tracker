@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Pay with UPI — Cashlume{% endblock %}
+
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pay.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="pay">
+    <header class="pay-head">
+        <h1>Pay with UPI, and it's logged</h1>
+        <p>Scan a code or enter a UPI ID. You approve the payment in your own UPI app, such as Google Pay, PhonePe or Paytm.</p>
+    </header>
+
+    <div class="pay-grid">
+        <section class="pay-card" aria-label="Make or receive a payment">
+            <div class="pay-tabs" role="group" aria-label="Choose an action">
+                <button type="button" data-tab="scan" aria-pressed="true">Scan QR</button>
+                <button type="button" data-tab="pay" aria-pressed="false">UPI ID</button>
+                <button type="button" data-tab="receive" aria-pressed="false">Receive</button>
+            </div>
+
+            <div data-panel="scan">
+                <div class="scanner" id="scanner">
+                    <video id="camera" muted playsinline aria-label="Camera preview"></video>
+                    <span class="scanner-frame" aria-hidden="true"></span>
+                    <p>Point your camera at any UPI QR code</p>
+                </div>
+                <p class="pay-error" id="scan-error" role="alert" hidden></p>
+                <div class="pay-row">
+                    <button type="button" class="pay-button" id="camera-toggle">Start camera</button>
+                    <label class="pay-button pay-button-light">Upload QR image<input type="file" id="qr-file" accept="image/*"></label>
+                </div>
+            </div>
+
+            <form data-panel="pay" id="pay-form" data-needs-login="pay" novalidate hidden>
+                <input type="hidden" id="pay-scan">
+                <label for="pay-id">UPI ID</label>
+                <input class="form-input" id="pay-id" placeholder="name@bank" autocomplete="off" autocapitalize="none" spellcheck="false">
+                <label for="pay-name">Name (optional)</label>
+                <input class="form-input" id="pay-name" maxlength="60" autocomplete="off">
+                <label for="pay-amount">Amount</label>
+                <div class="pay-amount"><span aria-hidden="true">₹</span><input class="form-input" id="pay-amount" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+                <fieldset>
+                    <legend>Category</legend>
+                    <label><input type="radio" name="category" value="Food" checked><span>Food</span></label>
+                    <label><input type="radio" name="category" value="Shopping"><span>Shopping</span></label>
+                    <label><input type="radio" name="category" value="Travel"><span>Travel</span></label>
+                    <label><input type="radio" name="category" value="Bills"><span>Bills</span></label>
+                </fieldset>
+                <label for="pay-note">Note (optional)</label>
+                <input class="form-input" id="pay-note" maxlength="50" autocomplete="off">
+                <p class="pay-error" id="pay-error" role="alert" hidden></p>
+                <button type="submit" class="pay-button" id="pay-submit">Continue to pay</button>
+            </form>
+
+            <div data-panel="receive" hidden>
+                <form id="receive-form" data-needs-login="pay" novalidate>
+                    <label for="receive-id">Your UPI ID</label>
+                    <input class="form-input" id="receive-id" placeholder="name@bank" autocomplete="off" autocapitalize="none" spellcheck="false">
+                    <label for="receive-name">Your name (optional)</label>
+                    <input class="form-input" id="receive-name" maxlength="60" autocomplete="name">
+                    <label for="receive-amount">Amount (optional)</label>
+                    <div class="pay-amount"><span aria-hidden="true">₹</span><input class="form-input" id="receive-amount" inputmode="decimal" placeholder="Any amount" autocomplete="off"></div>
+                    <p class="pay-error" id="receive-error" role="alert" hidden></p>
+                    <button type="submit" class="pay-button">Create my QR code</button>
+                </form>
+                <div class="receive-result" id="receive-result" hidden>
+                    <canvas id="receive-qr" role="img" aria-label="QR code for paying you"></canvas>
+                    <p id="receive-caption"></p>
+                    <a class="pay-button pay-button-light" id="receive-download" download="my-upi-qr.png">Download QR code</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="pay-card" id="history" aria-labelledby="history-title">
+            <div class="history-head"><h2 id="history-title">Logged payments</h2></div>
+            {% if recent %}
+            <ul class="history-list">
+                {% for p in recent %}
+                <li><i style="background:{{ categories[p.category] }}"></i><div><b>{{ p.note or p.category }}</b><small>{{ p.category }} · {{ p.date | short_date }}</small></div><strong>{{ p.amount | rupees }}</strong></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="history-empty">Nothing here yet. Payments you confirm will join your expenses.</p>
+            {% endif %}
+            <p class="pay-small">Cashlume never sees your UPI PIN or bank details.</p>
+            <form method="POST" action="{{ url_for('add_expense') }}" id="log-form" hidden>
+                {{ csrf_field() }}
+                <input type="hidden" name="source" value="upi"><input type="hidden" name="amount"><input type="hidden" name="category"><input type="hidden" name="note">
+            </form>
+        </section>
+    </div>
+</div>
+
+<dialog class="checkout" id="checkout" aria-labelledby="checkout-title">
+    <h2 id="checkout-title">Paying <span id="checkout-name"></span></h2>
+    <p class="checkout-id" id="checkout-id"></p>
+    <strong class="checkout-amount" id="checkout-amount"></strong>
+    <p class="checkout-verdict" id="checkout-verdict" role="status" hidden></p>
+    <a class="pay-button checkout-app" id="checkout-app">Open my UPI app</a>
+    <canvas id="checkout-qr" role="img" aria-label="QR code for this payment"></canvas>
+    <p class="pay-small">Scan this with any UPI app. Check the name your app shows before you enter your PIN.</p>
+    <p class="checkout-ask">Did the payment go through?</p>
+    <div class="pay-row">
+        <button type="button" class="pay-button pay-button-light" id="checkout-cancel">No, go back</button>
+        <button type="button" class="pay-button" id="checkout-done">Yes, log it</button>
+    </div>
+</dialog>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/qr.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pay.js') }}"></script>
+{% endblock %}

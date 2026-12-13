@@ -8,8 +8,13 @@
     <div class="auth-container">
 
         <div class="auth-header">
+            {% if wanted %}
+            <h1 class="auth-title">Sign in to continue</h1>
+            <p class="auth-subtitle">You need an account to use <b>{{ features[wanted].name }}</b>. <a href="{{ url_for('register', feature=wanted) }}">Create one free</a> if you're new.</p>
+            {% else %}
             <h1 class="auth-title">Welcome back</h1>
             <p class="auth-subtitle">Sign in to your Cashlume account</p>
+            {% endif %}
         </div>
 
         <div class="auth-card">
@@ -17,10 +22,11 @@
             <div class="auth-error">{{ error }}</div>
             {% endif %}
 
-            <form method="POST" action="/login">
+            <form method="POST" action="{{ url_for('login', feature=wanted) }}">
+                {{ csrf_field() }}
                 <div class="form-group">
                     <label for="email">Email address</label>
-                    <input type="email" id="email" name="email"
+                    <input type="email" id="email" name="email" value="{{ request.form.get('email', '') }}"
                            class="form-input" placeholder="nitish@example.com"
                            required autofocus>
                 </div>
@@ -36,7 +42,7 @@
 
         <p class="auth-switch">
             Don't have an account?
-            <a href="{{ url_for('register') }}">Create one free</a>
+            <a href="{{ url_for('register', feature=wanted) }}">Create one free</a>
         </p>
 
     </div>
