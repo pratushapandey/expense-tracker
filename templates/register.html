@@ -17,6 +17,11 @@
             <div class="auth-error">{{ error }}</div>
             {% endif %}
 
+            {% if config.GOOGLE_CLIENT_ID %}
+            <div class="google-slot" id="google-button"></div>
+            <p class="or"><span>or use your email</span></p>
+            {% endif %}
+
             <form method="POST" action="{{ url_for('register', feature=wanted) }}">
                 {{ csrf_field() }}
                 <div class="form-group">
@@ -34,10 +39,11 @@
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password"
-                           class="form-input" placeholder="Min. 8 characters" minlength="8"
+                           class="form-input" placeholder="Min. 8 characters" minlength="8" autocomplete="new-password"
                            required>
                 </div>
                 <button type="submit" class="btn-submit">Create account</button>
+                <p class="agree">By creating an account, you agree to our <a href="{{ url_for('terms') }}">Terms</a> and <a href="{{ url_for('privacy') }}">Privacy Policy</a>.</p>
             </form>
         </div>
 

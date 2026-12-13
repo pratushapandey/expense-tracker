@@ -1,0 +1,53 @@
+{% extends "feature.html" %}
+{% block title %}Help centre — Cashlume{% endblock %}
+
+{% set topics = [
+    ("Getting started", [
+        ("How do I begin?", "Create an account, then open Safe to spend today and enter your monthly budget. Add your regular bills next, so they're set aside before you spend."),
+        ("Do I need an account?", "You can open every page and fill in the forms without one. You'll be asked to sign in when you save, check or pay, and what you typed is kept."),
+        ("How is safe to spend worked out?", "We take your monthly budget, subtract what you've spent and the bills you still have to pay, then divide the rest by the days left in the month. It's rounded down to a whole rupee."),
+        ("I missed a few days. What now?", "Open Add an expense and choose the date you spent the money. Every total updates straight away."),
+    ]),
+    ("Paying with UPI", [
+        ("Does Cashlume move my money?", "No. Cashlume prepares the payment and your own UPI app sends it, with your own PIN. We never see your PIN, card or bank details."),
+        ("I paid, but it isn't in my expenses.", "Cashlume can't see your bank, so it asks whether the payment went through. Press Yes, log it, or add the expense yourself."),
+        ("My payment failed but money left my account.", "Contact your UPI app or bank with the transaction reference. The payment is between them and the person you paid, so we can't trace or refund it."),
+        ("Why won't the scanner work?", "Scanning works in Chrome on Android, and needs permission to use your camera. On other phones, choose UPI ID and type it in."),
+        ("How do friends pay me back?", "Open Split with friends, enter the bill and your UPI ID, then show the QR code. Each friend scans it with their own UPI app."),
+    ]),
+    ("Your account", [
+        ("I forgot my password.", "Choose Forgot it? on the sign-in page. We'll email you a link that works once, for 30 minutes."),
+        ("Can I sign in with Google?", "Yes, whenever the Google button is shown on the sign-in page. If your email already has a Cashlume password, we'll ask for it once to connect the two."),
+        ("How do I download my data?", "Open Download your data, choose the dates and category, and save the CSV file. It opens in Excel, Google Sheets or Numbers."),
+        ("How do I delete my account?", "Open Account and choose Delete everything. Your expenses, bills and budget are removed straight away and can't be brought back."),
+    ]),
+    ("Privacy and cookies", [
+        ("Who can see my expenses?", "They're tied to your account, and other users can't open them. We don't sell them or use them for advertising."),
+        ("Is my camera recorded?", "No. The picture is read inside your browser to find a QR code. It isn't saved or sent to us."),
+        ("How do I change my cookie choice?", "Open Cookies at the bottom of any page and change the switch."),
+    ]),
+] %}
+
+{% block content %}
+<div class="page help-page">
+    <header class="stage stage-lilac help-hero">
+        <h1>How can we help?</h1>
+        <label><span class="sr-only">Search help</span><input type="search" id="help-search" placeholder="Try “refund” or “password”" autocomplete="off"></label>
+        <nav aria-label="Help topics">{% for topic, _ in topics %}<a href="#{{ topic | lower | replace(' ', '-') }}">{{ topic }}</a>{% endfor %}</nav>
+    </header>
+
+    <p class="help-none" id="help-none" role="status" hidden>Nothing matches that. Try another word, or contact us below.</p>
+    {% for topic, questions in topics %}
+    <section class="help-topic" id="{{ topic | lower | replace(' ', '-') }}">
+        <h2>{{ topic }}</h2>
+        <div>{% for question, answer in questions %}<details><summary>{{ question }}</summary><p>{{ answer }}</p></details>{% endfor %}</div>
+    </section>
+    {% endfor %}
+
+    <section class="stage stage-ink help-contact" id="contact">
+        <div><h2>Still stuck?</h2><p>Email us from the address on your account and tell us what happened. Never send your password or UPI PIN.</p></div>
+        <a class="button button-amber button-big" href="mailto:support@cashlum.com">support@cashlum.com</a>
+    </section>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/help.js') }}"></script>{% endblock %}

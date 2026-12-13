@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong — Cashlume{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+    <div class="auth-container auth-header">
+        {% if error.code == 404 %}
+        <h1 class="auth-title">We can't find that page</h1>
+        <p class="auth-subtitle">The link may be old, or the item may have been deleted.</p>
+        {% elif error.code == 400 %}
+        <h1 class="auth-title">Let's try that again</h1>
+        <p class="auth-subtitle">This page was open for too long. Go back, refresh it and send the form once more.</p>
+        {% else %}
+        <h1 class="auth-title">Something went wrong</h1>
+        <p class="auth-subtitle">That's on us. Try again in a moment, or <a href="{{ url_for('help_centre', _anchor='contact') }}">contact us</a> if it keeps happening.</p>
+        {% endif %}
+        <p class="error-home"><a class="btn-submit" href="{{ url_for('dashboard' if user else 'landing') }}">{{ 'Go to my dashboard' if user else 'Go to the home page' }}</a></p>
+    </div>
+</section>
+{% endblock %}

@@ -449,3 +449,28 @@
 @media (prefers-reduced-motion: reduce) {
     .page *, .page *::before, .qr-dialog { animation: none !important; transition: none !important; }
 }
+
+/* ---- Help centre ---- */
+
+.help-page { scroll-behavior: smooth; }
+.help-hero { text-align: center; }
+.help-hero label { display: block; max-width: 620px; margin: 1.75rem auto 1.25rem; }
+.help-hero input { width: 100%; min-height: 66px; padding: 0 1.75rem; border: 2px solid transparent; border-radius: 99px; background: #fff; color: var(--ink); font: 400 1.15rem var(--font-body); box-shadow: 0 18px 40px -22px rgba(70, 45, 150, 0.6); outline: none; }
+.help-hero input:focus { border-color: var(--accent); }
+.help-hero nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.help-hero nav a { padding: 0.55rem 1.1rem; border-radius: 99px; background: rgba(255, 255, 255, 0.7); color: var(--accent-dark); font-weight: 600; }
+.help-hero nav a:hover { background: #fff; }
+.help-topic { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem 3rem; padding: 1.75rem 0 0.5rem; scroll-margin-top: 70px; }
+.help-topic h2 { font-size: 1.6rem; }
+.help-topic details { border-bottom: 1px solid var(--border); }
+.help-topic summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; font-size: 1.07rem; font-weight: 600; cursor: pointer; list-style: none; }
+.help-topic summary::-webkit-details-marker { display: none; }
+.help-topic summary::after { content: '+'; color: var(--accent); font-size: 1.6rem; font-weight: 400; line-height: 1; }
+.help-topic details[open] summary::after { content: '–'; }
+.help-topic summary:hover { color: var(--accent); }
+.help-topic details p { max-width: 64ch; padding-bottom: 1.1rem; color: var(--ink-muted); }
+.help-none { padding: 2rem 0; font-size: 1.1rem; text-align: center; }
+.help-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; margin-top: 1.5rem; scroll-margin-top: 80px; }
+.help-contact h2 { font-size: 2rem; }
+.help-contact p { max-width: 50ch; margin-top: 0.4rem; color: #d5cbee; }
+@media (max-width: 760px) { .help-topic { grid-template-columns: 1fr; } .help-contact .button { width: 100%; padding-inline: 1rem; font-size: 1.05rem; } }

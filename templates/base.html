@@ -14,13 +14,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Cashlume{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/icon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
 </head>
-<body{% if not user %} data-guest{% endif %}>
+<body{% if not user %} data-guest{% if config.GOOGLE_CLIENT_ID %} data-google="{{ config.GOOGLE_CLIENT_ID }}" data-nonce="{{ google_nonce() }}"{% endif %}{% endif %}>
 
     <nav class="navbar{% if user %} is-signed-in{% endif %}">
         <div class="nav-inner">
@@ -33,11 +34,13 @@
                 <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
                 {{ features_menu() }}
                 <a href="{{ url_for('profile') }}"{% if request.endpoint == 'profile' %} aria-current="page"{% endif %}>Account</a>
+                <a class="nav-in-menu" href="{{ url_for('help_centre') }}"{% if request.endpoint == 'help_centre' %} aria-current="page"{% endif %}>Help</a>
                 <form class="nav-in-menu" method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button>Log out</button></form>
                 {% else %}
                 <a href="{{ url_for('landing') }}" class="nav-home"{% if request.endpoint == 'landing' %} aria-current="page"{% endif %}>Home</a>
                 {{ features_menu() }}
-                <a href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
+                <a href="{{ url_for('help_centre') }}"{% if request.endpoint == 'help_centre' %} aria-current="page"{% endif %}>Help</a>
+                <a class="nav-in-menu" href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
                 <a href="{{ url_for('terms') }}" class="nav-terms"{% if request.endpoint == 'terms' %} aria-current="page"{% endif %}>Terms</a>
                 {% endif %}
             </div>
@@ -53,15 +56,53 @@
 
     <footer class="footer">
         <div class="footer-inner">
-            <span class="brand-icon">◈</span>
-            <span class="footer-name">Cashlume</span>
-            <p class="footer-copy">Track every rupee. Own your finances.</p>
-            <a href="{{ url_for('terms') }}">Terms and Conditions</a>
-            <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+            <div class="footer-brand">
+                <a href="{{ url_for('landing') }}"><span class="brand-icon">◈</span> Cashlume</a>
+                <p>Know what's safe to spend, before you spend it.</p>
+            </div>
+            <nav aria-label="Features">
+                <h2>Features</h2>
+                {% for slug in ('safe-to-spend', 'can-i-afford-it', 'pay', 'bills', 'split', 'charts') %}
+                <a href="{{ url_for(features[slug].page) }}">{{ features[slug].name }}</a>
+                {% endfor %}
+            </nav>
+            <nav aria-label="Support">
+                <h2>Support</h2>
+                <a href="{{ url_for('help_centre') }}">Help centre</a>
+                <a href="{{ url_for('help_centre', _anchor='contact') }}">Contact us</a>
+                <a href="{{ url_for('forgot_password') }}">Reset password</a>
+            </nav>
+            <nav aria-label="Legal">
+                <h2>Legal</h2>
+                <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+                <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+                <a href="{{ url_for('cookies') }}">Cookies</a>
+            </nav>
+        </div>
+        <div class="footer-end">
+            <p>© {{ year }} Cashlume. All rights reserved.</p>
+            <p>Cashlume is not a bank or a payment service, and isn't affiliated with NPCI, Google or any UPI app.</p>
         </div>
     </footer>
 
+    <section class="cookie-card" id="cookie-card" aria-labelledby="cookie-title" hidden>
+        <h2 id="cookie-title">Your cookie choice</h2>
+        <p>We need one cookie to keep you signed in. If you agree, Google can also suggest your account so you sign in with one tap. No ads, no tracking. <a href="{{ url_for('cookies') }}">See the details</a></p>
+        <div>
+            <button type="button" data-cookies="necessary">Only necessary</button>
+            <button type="button" data-cookies="all">Allow both</button>
+        </div>
+    </section>
+
+    {% if not user and config.GOOGLE_CLIENT_ID %}
+    <form method="POST" action="{{ url_for('google_login', feature=wanted or none) }}" id="google-form" hidden>
+        {{ csrf_field() }}
+        <input type="hidden" name="credential">
+    </form>
+    {% endif %}
+
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% if not user and config.GOOGLE_CLIENT_ID %}<script src="{{ url_for('static', filename='js/google.js') }}"></script>{% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

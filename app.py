@@ -1,19 +1,27 @@
 import csv
+import hashlib
 import io
 import os
 import re
 import secrets
 import sqlite3
+import time
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from urllib.parse import urlsplit
 
+from dotenv import load_dotenv
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from markupsafe import Markup
+from werkzeug.exceptions import SecurityError
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import budget
+import mailer
 from database.db import close_db, get_db, init_db, seed_db
 
 CATEGORIES = {
@@ -54,14 +62,32 @@ def load_secret_key(folder):
         return file.read()
 
 
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
 app = Flask(__name__)
-os.makedirs(app.instance_path, exist_ok=True)
+data_dir = os.environ.get("DATA_DIR") or app.instance_path
+os.makedirs(data_dir, exist_ok=True)
 app.config.update(
-    DATABASE=os.path.join(app.instance_path, "cashlume.db"),
-    SECRET_KEY=load_secret_key(app.instance_path),
+    DATABASE=os.path.join(data_dir, "cashlume.db"),
+    SECRET_KEY=load_secret_key(data_dir),
+    SITE_URL=(os.environ.get("SITE_URL") or "http://127.0.0.1:5001").rstrip("/"),
+    GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID"),
+    SMTP_HOST=os.environ.get("SMTP_HOST"),
+    SMTP_PORT=int(os.environ.get("SMTP_PORT") or 587),
+    SMTP_USER=os.environ.get("SMTP_USER"),
+    SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD"),
+    MAIL_FROM=os.environ.get("MAIL_FROM") or "support@cashlum.com",
+    COMPANY_ADDRESS=os.environ.get("COMPANY_ADDRESS") or "[Registered address]",
+    COMPANY_CITY=os.environ.get("COMPANY_CITY") or "[City, State]",
+    GRIEVANCE_OFFICER=os.environ.get("GRIEVANCE_OFFICER") or "[Grievance Officer name]",
+    MAX_CONTENT_LENGTH=64 * 1024,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_HTTPONLY=True,
 )
+if app.config["SITE_URL"].startswith("https://"):
+    # Online, the host's proxy handles https and passes the visitor's details along.
+    app.config.update(SESSION_COOKIE_SECURE=True, TRUSTED_HOSTS=[urlsplit(app.config["SITE_URL"]).hostname])
+    app.wsgi_app = ProxyFix(app.wsgi_app)
 app.teardown_appcontext(close_db)
 with app.app_context():
     init_db()
@@ -125,7 +151,9 @@ def csrf_token():
 @app.context_processor
 def template_helpers():
     return {
-        "user": g.user,
+        "user": g.get("user"),
+        "year": date.today().year,
+        "google_nonce": google_nonce,
         "categories": CATEGORIES,
         "features": FEATURES,
         "csrf_token": csrf_token,
@@ -139,7 +167,10 @@ def load_user():
     if request.endpoint == "static":
         return
     if "user_id" in session:
-        g.user = get_db().execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        user = get_db().execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
+        # Changing the password signs out every other device.
+        if user and session.get("password") == fingerprint(user):
+            g.user = user
     if request.method == "POST":
         sent = request.form.get("csrf_token", "")
         if not secrets.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
@@ -178,9 +209,38 @@ def after_sign_in():
     return redirect(url_for(FEATURES[slug]["page"] if slug else "dashboard"))
 
 
+def fingerprint(user):
+    """Changes whenever the password does, without giving anything away about it."""
+    return hashlib.sha256(user["password_hash"].encode()).hexdigest()[:20]
+
+
 def sign_in(new_id):
+    user = get_db().execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone()
     session.clear()
     session["user_id"] = new_id
+    session["password"] = fingerprint(user)
+
+
+def google_nonce():
+    """Ties a Google sign-in to this browser, so a stolen Google token can't be replayed."""
+    if "nonce" not in session:
+        session["nonce"] = secrets.token_urlsafe(24)
+    return session["nonce"]
+
+
+def allowed(key, limit, minutes):
+    """Has this key been counted fewer than `limit` times recently?"""
+    db = get_db()
+    with db:
+        db.execute("DELETE FROM attempts WHERE at < ?", (int(time.time()) - 3600,))
+    count = db.execute("SELECT COUNT(*) FROM attempts WHERE key = ? AND at > ?",
+                       (key, int(time.time()) - minutes * 60)).fetchone()[0]
+    return count < limit
+
+
+def count_attempt(*keys):
+    with get_db() as db:
+        db.executemany("INSERT INTO attempts VALUES (?, ?)", [(key, int(time.time())) for key in keys])
 
 
 def read_expense():
@@ -205,6 +265,32 @@ def own_row(table, row_id):
     return row or abort(404)
 
 
+@app.after_request
+def protect(response):
+    """Tell browsers to run only our own scripts and Google's sign-in, and never to show us inside another site."""
+    google = "https://accounts.google.com/gsi/"
+    response.headers["Content-Security-Policy"] = "; ".join([
+        "default-src 'self'", f"script-src 'self' {google}client", f"frame-src {google}", f"connect-src 'self' {google}",
+        f"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {google}style",
+        "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:", "media-src 'self' blob:",
+        "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if app.config["SESSION_COOKIE_SECURE"]:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
+
+
+@app.errorhandler(400)
+@app.errorhandler(404)
+@app.errorhandler(413)
+@app.errorhandler(500)
+def show_error(error):
+    if isinstance(error, SecurityError):  # the request named some other website, so no links can be built
+        return "Unknown address", 400
+    return render_template("error.html", error=error), error.code
+
+
 # ------------------------------------------------------------------ #
 # Public pages                                                        #
 # ------------------------------------------------------------------ #
@@ -212,6 +298,16 @@ def own_row(table, row_id):
 @app.route("/")
 def landing():
     return render_template("landing.html")
+
+
+@app.route("/help")
+def help_centre():
+    return render_template("help.html")
+
+
+@app.route("/cookies")
+def cookies():
+    return render_template("cookies.html")
 
 
 @app.route("/terms")
@@ -263,13 +359,117 @@ def login():
         return after_sign_in()
     error = None
     if request.method == "POST":
-        row = get_db().execute("SELECT * FROM users WHERE email = ?",
-                               (request.form.get("email", "").strip(),)).fetchone()
-        if row and check_password_hash(row["password_hash"], request.form.get("password", "")):
-            sign_in(row["id"])
+        email = request.form.get("email", "").strip()
+        keys = f"login:{request.remote_addr}:{email.lower()}", f"login:{request.remote_addr}"
+        row = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if not (allowed(keys[0], 10, 15) and allowed(keys[1], 300, 15)):
+            error = "Too many tries. Wait 15 minutes, or reset your password."
+        elif row and check_password_hash(row["password_hash"], request.form.get("password", "")):
+            link = session.get("google_link")
+            if link and link["email"].lower() == row["email"].lower() and not row["google_id"]:
+                with get_db() as db:
+                    db.execute("UPDATE users SET google_id = ? WHERE id = ?", (link["id"], row["id"]))
+                flash("Google is connected. You can use it to sign in from now on.")
+            sign_in_keeping_messages(row["id"])
             return after_sign_in()
-        error = "That email and password don't match."
+        else:
+            count_attempt(*keys)
+            error = "That email and password don't match."
     return render_template("login.html", error=error, wanted=wanted_feature()), 400 if error else 200
+
+
+@app.route("/login/google", methods=["POST"])
+def google_login():
+    """Finish signing in with the token that Google's button or account prompt gave the browser."""
+    if not app.config["GOOGLE_CLIENT_ID"]:
+        abort(404)
+    nonce = session.pop("nonce", None)
+    account = read_google_token(request.form.get("credential", ""))
+    if not account or not nonce or account.get("nonce") != nonce or not account.get("email_verified"):
+        flash("Google sign-in didn't work. Please try again.", "error")
+        return redirect(url_for("login", feature=wanted_feature()))
+
+    db, email = get_db(), account["email"]
+    row = db.execute("SELECT id FROM users WHERE google_id = ?", (account["sub"],)).fetchone()
+    if row is None:
+        if db.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            # Anyone could have registered this address, so the password has to be proved before connecting the two.
+            session["google_link"] = {"id": account["sub"], "email": email}
+            flash(f"{email} already has a Cashlume password. Enter it once to connect Google.")
+            return redirect(url_for("login", feature=wanted_feature(), email=email))
+        with db:
+            row = {"id": db.execute(
+                "INSERT INTO users (name, email, password_hash, google_id) VALUES (?, ?, ?, ?)",
+                ((account.get("name") or email.split("@")[0])[:80], email, NO_PASSWORD + secrets.token_hex(16),
+                 account["sub"])).lastrowid}
+    sign_in_keeping_messages(row["id"])
+    return after_sign_in()
+
+
+# People who joined with Google have no password. This can never match one.
+NO_PASSWORD = "none:"
+
+
+def read_google_token(credential):
+    """Return the details in a genuine, unexpired Google token made for this site, or None."""
+    from google.auth.exceptions import GoogleAuthError
+    from google.auth.transport import requests
+    from google.oauth2 import id_token
+    try:
+        return id_token.verify_oauth2_token(credential, requests.Request(), app.config["GOOGLE_CLIENT_ID"])
+    except (ValueError, GoogleAuthError):
+        return None
+
+
+def sign_in_keeping_messages(new_id):
+    messages = session.get("_flashes")
+    sign_in(new_id)
+    if messages:
+        session["_flashes"] = messages
+
+
+def reset_tokens():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="password-reset")
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    email = request.form.get("email", "").strip()
+    if request.method == "POST":
+        keys = f"reset:{email.lower()}", f"reset:{request.remote_addr}"
+        if allowed(keys[0], 3, 60) and allowed(keys[1], 100, 60):
+            count_attempt(*keys)
+            row = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if row:
+                token = reset_tokens().dumps([row["id"], fingerprint(row)])
+                mailer.send(app, row["email"], "Reset your Cashlume password", render_template(
+                    "reset_email.txt", name=row["name"],
+                    link=app.config["SITE_URL"] + url_for("reset_password", token=token)))
+    # The answer is the same either way, so nobody can use this page to find out who has an account.
+    return render_template("forgot.html", sent=request.method == "POST", email=email)
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    try:
+        row_id, mark = reset_tokens().loads(token, max_age=30 * 60)
+        row = get_db().execute("SELECT * FROM users WHERE id = ?", (row_id,)).fetchone()
+    except BadSignature:
+        row = None
+    if row is None or fingerprint(row) != mark:  # a used link stops matching
+        flash("That link has expired or was already used. Ask for a new one.", "error")
+        return redirect(url_for("forgot_password"))
+    error = None
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        if 8 <= len(password) <= 200:
+            with get_db() as db:
+                db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), row_id))
+            sign_in(row_id)
+            flash("Your password is changed, and you're signed in. Any other devices were signed out.")
+            return redirect(url_for("dashboard"))
+        error = "Use a password with at least 8 characters."
+    return render_template("reset.html", error=error, email=row["email"]), 400 if error else 200
 
 
 @app.route("/logout", methods=["POST"])
@@ -281,14 +481,18 @@ def logout():
 @app.route("/profile")
 @login_required
 def profile():
-    return render_template("profile.html")
+    return render_template("profile.html", has_password=not g.user["password_hash"].startswith(NO_PASSWORD))
 
 
 @app.route("/account/delete", methods=["POST"])
 @login_required
 def delete_account():
-    if not check_password_hash(g.user["password_hash"], request.form.get("password", "")):
-        flash("That password isn't right, so nothing was deleted.", "error")
+    if g.user["password_hash"].startswith(NO_PASSWORD):
+        sure = request.form.get("email", "").strip().lower() == g.user["email"].lower()
+    else:
+        sure = check_password_hash(g.user["password_hash"], request.form.get("password", ""))
+    if not sure:
+        flash("That doesn't match, so nothing was deleted.", "error")
         return redirect(url_for("profile"))
     with get_db() as db:
         db.execute("DELETE FROM users WHERE id = ?", (g.user["id"],))

@@ -22,18 +22,24 @@
             <div class="auth-error">{{ error }}</div>
             {% endif %}
 
+            {% if config.GOOGLE_CLIENT_ID %}
+            <div class="google-slot" id="google-button"></div>
+            <p class="or"><span>or use your email</span></p>
+            {% endif %}
+
             <form method="POST" action="{{ url_for('login', feature=wanted) }}">
                 {{ csrf_field() }}
                 <div class="form-group">
                     <label for="email">Email address</label>
-                    <input type="email" id="email" name="email" value="{{ request.form.get('email', '') }}"
+                    <input type="email" id="email" name="email" value="{{ request.form.get('email', request.args.get('email', '')) }}"
                            class="form-input" placeholder="nitish@example.com"
                            required autofocus>
                 </div>
                 <div class="form-group">
+                    <a class="forgot" href="{{ url_for('forgot_password') }}">Forgot it?</a>
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password"
-                           class="form-input" placeholder="Your password"
+                           class="form-input" placeholder="Your password" autocomplete="current-password"
                            required>
                 </div>
                 <button type="submit" class="btn-submit">Sign in</button>

@@ -55,3 +55,35 @@ document.addEventListener('DOMContentLoaded', () => {
     form.dispatchEvent(new Event('restored'));
     form.querySelector('button:not([type="button"])').focus();
 });
+
+// Cookie choice. The sign-in cookie is always needed; Google's account suggestions are optional.
+const COOKIE_KEY = 'cashlume.cookies';
+
+function cookieChoice() {
+    try { return localStorage.getItem(COOKIE_KEY); } catch { return null; }
+}
+
+(() => {
+    const card = document.getElementById('cookie-card');
+    const toggle = document.getElementById('cookie-google'); // only on the Cookies page
+    card.hidden = Boolean(cookieChoice()) || Boolean(toggle);
+
+    const choose = choice => {
+        try { localStorage.setItem(COOKIE_KEY, choice); } catch { /* ask again next time */ }
+        card.hidden = true;
+    };
+    card.addEventListener('click', event => {
+        const { cookies } = event.target.dataset;
+        if (!cookies) return;
+        choose(cookies);
+        if (cookies === 'all' && typeof startGoogle === 'function' && !document.getElementById('google-button')) startGoogle();
+    });
+    if (toggle) {
+        toggle.checked = cookieChoice() === 'all';
+        toggle.addEventListener('change', () => {
+            choose(toggle.checked ? 'all' : 'necessary');
+            if (!toggle.checked) document.cookie = 'g_state=; Max-Age=0; path=/';
+            document.getElementById('cookie-saved').textContent = 'Saved.';
+        });
+    }
+})();

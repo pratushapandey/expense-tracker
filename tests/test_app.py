@@ -4,14 +4,17 @@ from datetime import date
 import pytest
 from flask import url_for
 
+import app as site
 import budget
+import mailer
 from app import FEATURES, app, parse_amount, rupees
 from database.db import get_db, init_db
 
 
 @pytest.fixture
 def client(tmp_path):
-    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"))
+    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), GOOGLE_CLIENT_ID=None, SMTP_HOST=None,
+                      TRUSTED_HOSTS=None, SESSION_COOKIE_SECURE=False)
     with app.app_context():
         init_db()
     return app.test_client()
@@ -185,7 +188,8 @@ def test_delete_account_removes_everything(client):
     assert rows("SELECT * FROM users") == rows("SELECT * FROM expenses") == []
 
 
-@pytest.mark.parametrize("url", ["/", "/login", "/register", "/pay", "/dashboard", "/terms", "/privacy"])
+@pytest.mark.parametrize("url", ["/", "/login", "/register", "/pay", "/dashboard", "/terms", "/privacy", "/cookies", "/help",
+                                 "/forgot-password"])
 def test_public_pages(client, url):
     page = client.get(url)
     assert page.status_code == 200
@@ -283,3 +287,169 @@ def test_pages_with_and_without_data(client, url):
         post(client, "/bills/add", name="Bill", amount="399", due_day=day)
     post(client, "/bills/1/pay")
     assert client.get(url).status_code == 200
+
+
+# ---- Password reset ----
+
+@pytest.fixture
+def inbox(monkeypatch):
+    sent = []
+    monkeypatch.setattr(mailer, "send", lambda app, to, subject, body: sent.append((to, body)))
+    return sent
+
+
+def reset_link(body):
+    return re.search(r"/reset-password/\S+", body).group()
+
+
+def test_password_reset(client, inbox):
+    join(client)
+    other = app.test_client()
+    post(other, "/login", email="asha@example.com", password="long-password")
+    post(client, "/logout")
+    post(client, "/forgot-password", email="ASHA@example.com")
+    to, body = inbox[0]
+    link = reset_link(body)
+    assert to == "asha@example.com" and f"{app.config['SITE_URL']}/reset-password/" in body
+    assert client.get(link).status_code == 200
+    assert b"at least 8" in post(client, link, password="short").data
+    assert b"signed in" in post(client, link, password="brand-new-password").data
+    assert b"data-guest" in other.get("/dashboard").data          # other devices are signed out
+    assert client.get(link).location == "/forgot-password"        # the link works once
+    post(client, "/logout")
+    assert b"match" in post(client, "/login", email="asha@example.com", password="long-password").data
+    assert b"data-guest" not in post(client, "/login", email="asha@example.com", password="brand-new-password").data
+
+
+def test_reset_reveals_nothing_and_is_limited(client, inbox):
+    join(client)
+    post(client, "/logout")
+    pages = [post(client, "/forgot-password", email=e).data.replace(e.encode(), b"") for e in ("asha@example.com", "no@example.com")]
+    assert pages[0] == pages[1] and len(inbox) == 1
+    for _ in range(5):
+        post(client, "/forgot-password", email="asha@example.com")
+    assert len(inbox) == 3
+
+
+def test_reset_link_expires_and_cannot_be_forged(client, inbox, monkeypatch):
+    join(client)
+    post(client, "/logout")
+    post(client, "/forgot-password", email="asha@example.com")
+    link = reset_link(inbox[0][1])
+    assert client.get(link[:-2] + "xx").location == "/forgot-password"
+    now = site.time.time()
+    monkeypatch.setattr("itsdangerous.timed.time.time", lambda: now + 31 * 60)
+    assert client.get(link).location == "/forgot-password"
+
+
+def test_password_guessing_is_limited(client):
+    join(client)
+    post(client, "/logout")
+    for _ in range(10):
+        assert b"match" in post(client, "/login", email="asha@example.com", password="wrong-password").data
+    assert b"Too many tries" in post(client, "/login", email="asha@example.com", password="long-password").data
+
+
+# ---- Google ----
+
+@pytest.fixture
+def google(client, monkeypatch):
+    """Stand in for Google: the test decides what its signed token says."""
+    app.config["GOOGLE_CLIENT_ID"] = "test-client"
+
+    def sign_in(**changes):
+        client.get("/login")
+        with client.session_transaction() as session:
+            token = {"sub": "g1", "email": "asha@example.com", "email_verified": True, "name": "Asha", "nonce": session["nonce"]}
+        token.update(changes)
+        monkeypatch.setattr(site, "read_google_token", lambda credential: token)
+        return post_only(client, "/login/google?feature=bills", credential="x")
+    return sign_in
+
+
+def test_google_creates_an_account_once(client, google):
+    assert google().location == "/bills"
+    post(client, "/logout")
+    assert google(email="changed@example.com").location == "/bills"
+    assert len(rows("SELECT * FROM users")) == 1
+    post(client, "/logout")
+    assert b"match" in post(client, "/login", email="asha@example.com", password="none:").data
+
+
+def test_google_needs_the_password_before_joining_an_existing_account(client, google):
+    join(client)
+    post(client, "/logout")
+    assert google().location.startswith("/login?")
+    assert rows("SELECT google_id FROM users") == [{"google_id": None}]
+    post(client, "/login", email="asha@example.com", password="long-password")
+    assert rows("SELECT google_id FROM users") == [{"google_id": "g1"}]
+    post(client, "/logout")
+    assert google().location == "/bills"
+
+
+@pytest.mark.parametrize("changes", [{"nonce": "stolen"}, {"email_verified": False}])
+def test_bad_google_sign_ins_are_refused(client, google, changes):
+    assert google(**changes).location == "/login?feature=bills"
+    assert rows("SELECT * FROM users") == []
+
+
+def test_fake_google_token_is_refused(client):
+    app.config["GOOGLE_CLIENT_ID"] = "test-client"
+    assert site.read_google_token("not.a.token") is None
+    assert b'id="google-button"' in client.get("/login").data
+    app.config["GOOGLE_CLIENT_ID"] = None
+    assert b'id="google-button"' not in client.get("/login").data
+    assert post_only(client, "/login/google", credential="x").status_code == 404
+
+
+def test_google_account_can_be_deleted_without_a_password(client, google):
+    google()
+    post(client, "/account/delete", email="wrong@example.com")
+    assert len(rows("SELECT * FROM users")) == 1
+    post(client, "/account/delete", email="asha@example.com")
+    assert rows("SELECT * FROM users") == []
+
+
+def test_old_databases_are_upgraded(tmp_path):
+    app.config["DATABASE"] = str(tmp_path / "old.db")
+    with app.app_context():
+        get_db().execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password_hash TEXT, monthly_budget INTEGER)")
+        init_db()
+        init_db()
+        assert "google_id" in get_db().execute("SELECT * FROM users").description[-1]
+
+
+def test_error_pages(client):
+    page = client.get("/nothing-here")
+    assert page.status_code == 404 and b"find that page" in page.data
+    assert b"frame-ancestors 'none'" in page.headers["Content-Security-Policy"].encode()
+
+
+def test_other_addresses_are_refused(client):
+    app.config["TRUSTED_HOSTS"] = ["cashlume.example"]
+    assert client.get("/login", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/login", headers={"Host": "cashlume.example"}).status_code == 200
+
+
+def test_mail_is_encrypted_and_sent(monkeypatch):
+    steps = []
+
+    class Server:
+        def __init__(self, host, port, timeout): steps.append((host, port))
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def starttls(self, context): steps.append("encrypted")
+        def login(self, user, password): steps.append((user, password))
+        def send_message(self, message): steps.append((message["To"], message.get_content().strip()))
+
+    class Now:
+        def __init__(self, target, daemon): self.start = target
+
+    monkeypatch.setattr(mailer.smtplib, "SMTP", Server)
+    monkeypatch.setattr(mailer.threading, "Thread", Now)
+    monkeypatch.setitem(app.config, "SMTP_HOST", "mail.example")
+    monkeypatch.setitem(app.config, "SMTP_PORT", 587)
+    monkeypatch.setitem(app.config, "SMTP_USER", "me")
+    monkeypatch.setitem(app.config, "SMTP_PASSWORD", "pw")
+    mailer.send(app, "asha@example.com", "Hello", "Body ₹")
+    assert steps == [("mail.example", 587), "encrypted", ("me", "pw"), ("asha@example.com", "Body ₹")]

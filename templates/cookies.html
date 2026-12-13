@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Cookies — Cashlume{% endblock %}
+
+{% block content %}
+
+<article class="legal">
+    <header class="legal-header">
+        <div class="hero-badge">Legal</div>
+        <h1>Cookies</h1>
+        <p class="legal-updated">Last updated: 14 December 2026</p>
+    </header>
+
+    <div class="legal-card">
+        <p>Cookies are small files that a website keeps in your browser. We use as few as we can, and none for advertising or tracking.</p>
+
+        <div class="cookie-choices">
+            <div>
+                <p><strong>Necessary</strong><br>Keeps you signed in and protects your forms.</p>
+                <span>Always on</span>
+            </div>
+            <label>
+                <p><strong>Google account suggestions</strong><br>Lets Google offer "Continue as you" when you visit.</p>
+                <input type="checkbox" class="switch" id="cookie-google">
+            </label>
+            <p id="cookie-saved" role="status"></p>
+        </div>
+
+        <h2 id="list">What we store</h2>
+        <div class="table-scroll">
+            <table>
+                <thead><tr><th>Name</th><th>What it's for</th><th>How long</th></tr></thead>
+                <tbody>
+                    <tr><td>session</td><td>Necessary cookie. Keeps you signed in and checks that forms really come from you.</td><td>Until you log out or your browser ends the session</td></tr>
+                    <tr><td>cashlume.cookies</td><td>Remembers your choice on this page. Stays in your browser.</td><td>Until you clear it</td></tr>
+                    <tr><td>cashlume.pending-form</td><td>Keeps what you typed while you sign in. Stays in your browser.</td><td>Until it's used or you close the tab</td></tr>
+                    <tr><td>cashlume.upi-id</td><td>Saves you retyping your own UPI ID when you split a bill. Stays in your browser.</td><td>Until you clear it</td></tr>
+                    <tr><td>g_state</td><td>Optional. Set by Google to remember if you closed its sign-in suggestion.</td><td>Set by Google</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 id="google">Google</h2>
+        <p>The sign-in and sign-up pages load Google's button, when it is available, even if suggestions are off. Google may then read or set its own cookies on its own domain, under its <a href="https://policies.google.com/technologies/cookies">cookie policy</a>.</p>
+
+        <h2 id="control">Your control</h2>
+        <p>Change the switch above at any time. You can also clear or block cookies in your browser settings. If you block the necessary cookie, you won't be able to sign in.</p>
+        <p>Read more in our <a href="{{ url_for('privacy') }}">Privacy Policy</a>, or email <a href="mailto:privacy@cashlum.com">privacy@cashlum.com</a>.</p>
+    </div>
+</article>
+
+{% endblock %}

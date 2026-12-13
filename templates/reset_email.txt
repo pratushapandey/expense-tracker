@@ -1,0 +1,9 @@
+Hi {{ name | safe }},
+
+Use this link to choose a new Cashlume password. It works once, for the next 30 minutes:
+
+{{ link | safe }}
+
+If you didn't ask for this, you can ignore this email. Your password stays the same.
+
+Cashlume

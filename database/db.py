@@ -12,8 +12,14 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
-    monthly_budget INTEGER
+    monthly_budget INTEGER,
+    google_id TEXT
 );
+CREATE TABLE IF NOT EXISTS attempts (
+    key TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS attempts_by_key ON attempts (key);
 CREATE TABLE IF NOT EXISTS limits (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     category TEXT NOT NULL,
@@ -58,7 +64,13 @@ def close_db(_error=None):
 
 
 def init_db():
-    get_db().executescript(SCHEMA)
+    db = get_db()
+    db.executescript(SCHEMA)
+    # Databases made before Google sign-in existed don't have this column yet.
+    if "google_id" not in [column["name"] for column in db.execute("PRAGMA table_info(users)")]:
+        db.execute("ALTER TABLE users ADD COLUMN google_id TEXT")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google ON users (google_id)")
+    db.commit()
 
 
 def seed_db(email, password):

@@ -6,7 +6,7 @@
     <section class="panel account">
         <i aria-hidden="true">{{ user.name[0] | upper }}</i>
         <h1>{{ user.name }}</h1>
-        <p>{{ user.email }}</p>
+        <p>{{ user.email }}{% if user.google_id %}<br>Google sign-in is connected{% endif %}</p>
         <form method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="button button-light">Log out</button></form>
     </section>
     <section class="panel">
@@ -14,7 +14,11 @@
         <p>This permanently removes your account, expenses, bills and budget. You can <a class="text-link" href="{{ url_for('export') }}">download your data</a> first.</p>
         <form method="POST" action="{{ url_for('delete_account') }}" data-confirm="Delete your account and everything in it?">
             {{ csrf_field() }}
+            {% if has_password %}
             <label class="field">Password<input type="password" name="password" autocomplete="current-password" required></label>
+            {% else %}
+            <label class="field">Type {{ user.email }} to confirm<input type="email" name="email" autocomplete="off" required></label>
+            {% endif %}
             <button class="button button-danger">Delete everything</button>
         </form>
     </section>
