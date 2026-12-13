@@ -5,8 +5,9 @@ import os
 import re
 import secrets
 import sqlite3
+import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from urllib.parse import urlsplit
@@ -48,11 +49,18 @@ FEATURES = {
     "bills": {"name": "Bills", "about": "See what's due and set it aside", "page": "bills"},
     "recurring": {"name": "Recurring payments", "about": "Subscriptions, price rises and repeats", "page": "recurring"},
     "forecast": {"name": "30-day forecast", "about": "See a shortage before it happens", "page": "forecast"},
+    "insights": {"name": "Health score", "about": "Your habits, scored and explained", "page": "insights"},
+    "net-worth": {"name": "Net worth and loans", "about": "What you own, owe and when it clears", "page": "worth"},
+    "future": {"name": "Future simulator", "about": "Small changes over many years", "page": "future"},
     "split": {"name": "Split with friends", "about": "A UPI code for each person's share", "page": "split"},
+    "groups": {"name": "Groups and trips", "about": "Shared costs, budgets and settling up", "page": "groups"},
     "charts": {"name": "Spending charts", "about": "See where it went, for any dates", "page": "charts"},
     "budget": {"name": "Budget and limits", "about": "Cap the month or a single category", "page": "limits"},
+    "reports": {"name": "Reports", "about": "PDF and Excel, April to March", "page": "reports"},
+    "import": {"name": "Import a statement", "about": "From your bank or UPI app", "page": "statement"},
     "export": {"name": "Download your data", "about": "Expenses and income as CSV files", "page": "export"},
 }
+INDIA = timezone(timedelta(hours=5, minutes=30))
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
 
 
@@ -178,12 +186,58 @@ def load_user():
     if "user_id" in session:
         user = get_db().execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
         # Changing the password signs out every other device.
-        if user and session.get("password") == fingerprint(user):
+        if user and session.get("password") == fingerprint(user) and known_device(user["id"]):
             g.user = user
+    if g.user and request.endpoint in ("statement", "save_import"):
+        request.max_content_length = 6 * 1024 * 1024  # statements are larger than any other form
     if request.method == "POST":
         sent = request.form.get("csrf_token", "")
         if not secrets.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
             abort(400, "This page was open too long. Go back, refresh it and try again.")
+    if g.user and g.user["frozen"] and (request.method == "POST" or request.endpoint in DOWNLOADS) \
+            and request.endpoint not in ("freeze", "logout", "sign_out_device"):
+        flash("Your account is frozen, so nothing was changed. Unfreeze it here first.", "error")
+        return redirect(url_for("security"))
+
+
+DOWNLOADS = ("export_expenses", "export_income", "report_xlsx")
+
+
+def device_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def known_device(owner):
+    """Signing a device out removes its row. Devices that haven't been used for 30 days are signed out too."""
+    db, now = get_db(), int(time.time())
+    row = db.execute("SELECT * FROM devices WHERE token_hash = ? AND user_id = ? AND seen > ?",
+                     (device_hash(session.get("device", "")), owner, now - 30 * 86400)).fetchone()
+    if row and now - row["seen"] > 600:
+        with db:
+            db.execute("UPDATE devices SET seen = ? WHERE id = ?", (now, row["id"]))
+    return row is not None
+
+
+def device_label(agent):
+    """Turn a browser's long description into something like "Chrome on Mac"."""
+    browser = next((name for mark, name in (("Edg", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"), ("Firefox", "Firefox"),
+                                            ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome", "Chrome"), ("Safari", "Safari")) if mark in agent), "A browser")
+    system = next((name for mark, name in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+                                           ("Mac OS", "Mac"), ("CrOS", "Chromebook"), ("Linux", "Linux")) if mark in agent), "an unknown device")
+    return f"{browser} on {system}"
+
+
+def record(owner, what):
+    with get_db() as db:
+        db.execute("INSERT INTO activity (user_id, what, at) VALUES (?, ?, ?)", (owner, what, int(time.time())))
+        db.execute("DELETE FROM activity WHERE at < ?", (int(time.time()) - 180 * 86400,))
+
+
+@app.template_filter()
+def moment(seconds):
+    """When something happened, in Indian time."""
+    when = datetime.fromtimestamp(seconds, INDIA)
+    return f"{when.day} {when:%b %Y, %H:%M} IST"
 
 
 def ask_to_sign_in():
@@ -191,7 +245,8 @@ def ask_to_sign_in():
     slug = {"set_budget": "safe-to-spend", "add_expense": "add-expense", "add_bill": "bills", "split": "split",
             "charts": "charts", "limits": "budget", "export_expenses": "export",
             "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals",
-            "set_balance": "forecast"}.get(request.endpoint)
+            "set_balance": "forecast", "start_challenge": "insights", "add_holding": "net-worth",
+            "add_group": "groups", "report_xlsx": "reports"}.get(request.endpoint)
     return redirect(url_for("login", feature=slug))
 
 
@@ -216,6 +271,8 @@ def wanted_feature():
 
 
 def after_sign_in():
+    if session.get("joining"):  # they followed a group invite
+        return redirect(url_for("join_group", token=session.pop("joining")))
     slug = wanted_feature()
     return redirect(url_for(FEATURES[slug]["page"] if slug else "dashboard"))
 
@@ -227,9 +284,34 @@ def fingerprint(user):
 
 def sign_in(new_id):
     user = get_db().execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone()
+    joining = session.get("joining")
     session.clear()
+    if joining:
+        session["joining"] = joining
     session["user_id"] = new_id
     session["password"] = fingerprint(user)
+    session["device"] = secrets.token_urlsafe(24)
+    name = device_label(request.user_agent.string)
+    with get_db() as db:
+        db.execute("DELETE FROM devices WHERE seen < ?", (int(time.time()) - 30 * 86400,))
+        db.execute("INSERT INTO devices (user_id, token_hash, name, seen) VALUES (?, ?, ?, ?)",
+                   (new_id, device_hash(session["device"]), name, int(time.time())))
+    before = [row["what"] for row in get_db().execute("SELECT what FROM activity WHERE user_id = ? AND what LIKE 'Signed in on %'", (new_id,))]
+    record(new_id, f"Signed in on {name}")
+    if before and f"Signed in on {name}" not in before:
+        mailer.send(app, user["email"], "New sign-in to your Cashlume account", render_template(
+            "new_device_email.txt", name=user["name"], device=name, when=moment(int(time.time())),
+            link=app.config["SITE_URL"] + url_for("security")))
+
+
+def finish_sign_in(row_id):
+    """Sign in, or ask for a code first if two-step sign-in is on."""
+    row = get_db().execute("SELECT * FROM users WHERE id = ?", (row_id,)).fetchone()
+    if row["totp"]:
+        session["second"] = {"id": row_id, "at": int(time.time()), "mark": fingerprint(row)}
+        return redirect(url_for("second_step", feature=wanted_feature()))
+    sign_in_keeping_messages(row_id)
+    return after_sign_in()
 
 
 def google_nonce():
@@ -284,7 +366,7 @@ def categories():
 
 def own_row(table, row_id):
     """Fetch a row that belongs to the signed-in person, or stop with a 404."""
-    assert table in ("expenses", "bills", "income", "goals")
+    assert table in ("expenses", "bills", "income", "goals", "holdings", "challenges")
     row = get_db().execute(f"SELECT * FROM {table} WHERE id = ? AND user_id = ?", (row_id, g.user["id"])).fetchone()
     return row or abort(404)
 
@@ -394,8 +476,7 @@ def login():
                 with get_db() as db:
                     db.execute("UPDATE users SET google_id = ? WHERE id = ?", (link["id"], row["id"]))
                 flash("Google is connected. You can use it to sign in from now on.")
-            sign_in_keeping_messages(row["id"])
-            return after_sign_in()
+            return finish_sign_in(row["id"])
         else:
             count_attempt(*keys)
             error = "That email and password don't match."
@@ -426,8 +507,7 @@ def google_login():
                 "INSERT INTO users (name, email, password_hash, google_id) VALUES (?, ?, ?, ?)",
                 ((account.get("name") or email.split("@")[0])[:80], email, NO_PASSWORD + secrets.token_hex(16),
                  account["sub"])).lastrowid}
-    sign_in_keeping_messages(row["id"])
-    return after_sign_in()
+    return finish_sign_in(row["id"])
 
 
 # People who joined with Google have no password. This can never match one.
@@ -489,15 +569,18 @@ def reset_password(token):
         if 8 <= len(password) <= 200:
             with get_db() as db:
                 db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(password), row_id))
-            sign_in(row_id)
-            flash("Your password is changed, and you're signed in. Any other devices were signed out.")
-            return redirect(url_for("dashboard"))
+                db.execute("DELETE FROM devices WHERE user_id = ?", (row_id,))
+            record(row_id, "Changed the password")
+            flash("Your password is changed. Any other devices were signed out.")
+            return finish_sign_in(row_id)
         error = "Use a password with at least 8 characters."
     return render_template("reset.html", error=error, email=row["email"]), 400 if error else 200
 
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    with get_db() as db:
+        db.execute("DELETE FROM devices WHERE token_hash = ?", (device_hash(session.get("device", "")),))
     session.clear()
     return redirect(url_for("landing"))
 
@@ -520,6 +603,8 @@ def delete_account():
         return redirect(url_for("profile"))
     with get_db() as db:
         db.execute("DELETE FROM users WHERE id = ?", (g.user["id"],))
+        # Groups stay for the other people in them, but not when nobody is left.
+        db.execute("DELETE FROM groups WHERE id NOT IN (SELECT group_id FROM members WHERE user_id IS NOT NULL)")
     session.clear()
     flash("Your account and all its data have been deleted.")
     return redirect(url_for("login"))
@@ -577,6 +662,7 @@ def dashboard():
     return render_template(
         "dashboard.html", summary=month_summary(), daily=daily, total=sum(daily), recent=recent_expenses("date DESC, id DESC"),
         outlook=outlook(today) if g.user else None,
+        health=money.health_now(today) if g.user else None, worth=money.worth_now() if g.user else None,
         yearly=sum(item["yearly"] for item in repeating(today)) if g.user else None,
         goals=goals_so_far()[:3], earned=monthly_totals("income", today, 1)[0]["total"],
         next_bill=next((b for b in bills if not b["paid"]), None), bill_count=len(bills),
@@ -1257,6 +1343,14 @@ def csv_file(filename, header, rows):
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
 
+
+# More pages live in their own files. They import from here, so this module has to be known as "app"
+# even when it was started with "python3 app.py".
+sys.modules.setdefault("app", sys.modules[__name__])
+import data_pages  # noqa: E402, F401
+import group_pages  # noqa: E402, F401
+import money_pages as money  # noqa: E402
+import security_pages  # noqa: E402, F401
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

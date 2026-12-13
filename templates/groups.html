@@ -1,0 +1,27 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Groups and trips — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <header class="page-head"><h1>Shared money, no awkward chats</h1><p>For trips, flatmates and family budgets. Everyone sees who paid, who owes and how to settle up.</p></header>
+    <div class="goal-grid">
+        <section class="group-list" aria-label="Your groups">
+            {% for group in groups %}
+            <a class="group-card" href="{{ url_for('group', id=group.id) }}"><div><h2>{{ group.name }}</h2><p>{{ group.kind }} · {{ group.people | length }} {{ 'person' if group.people | length == 1 else 'people' }}</p></div>
+                <strong class="{{ 'is-plus' if group.mine > 0 }}">{% if group.mine > 0 %}You're owed {{ group.mine | rupees }}{% elif group.mine %}You owe {{ -group.mine | rupees }}{% else %}All square{% endif %}</strong></a>
+            {% else %}
+            <div class="stage stage-lilac"><h2>How it works</h2><ol class="steps"><li>Name the group and the people in it.</li><li>Add what each person pays. Split it evenly, or type each share.</li><li>See the fewest payments that make everyone even.</li></ol></div>
+            {% endfor %}
+        </section>
+        <form method="POST" action="{{ url_for('add_group') }}" id="group-form" class="ticket" data-needs-login="groups">
+            {{ csrf_field() }}
+            <h2>New group</h2>
+            <fieldset class="picks"><legend>What's it for?</legend>{% for kind in kinds %}<label><input type="radio" name="kind" value="{{ kind }}"{% if loop.first %} checked{% endif %}><span>{{ {'Home': 'Home or family'}.get(kind, kind) }}</span></label>{% endfor %}</fieldset>
+            <label class="field">Name<input name="name" maxlength="40" placeholder="Goa with friends" autocomplete="off" required></label>
+            <label class="field">Other people, separated by commas<input name="people" maxlength="600" placeholder="Priya, Ravi, Sam" autocomplete="off"></label>
+            <label class="field">Budget (optional, monthly for a home)<span class="money"><input name="budget" inputmode="decimal" placeholder="30,000" autocomplete="off"></span></label>
+            <button class="button button-big">Create group</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

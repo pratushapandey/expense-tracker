@@ -1,0 +1,34 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Import a statement — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    {% if rows is none %}
+    <header class="page-head"><h1>Skip the typing</h1><p>Bring in payments from your bank, Google Pay, PhonePe or Paytm. You check everything before it's saved.</p></header>
+    <div class="goal-grid">
+        <form method="POST" enctype="multipart/form-data" id="import-form" class="ticket" data-needs-login="import">
+            {{ csrf_field() }}
+            <label class="drop" id="drop"><b id="drop-name">Choose a statement</b><span>CSV, Excel (.xlsx) or PDF, up to 5 MB</span><input type="file" name="file" accept=".csv,.txt,.tsv,.xlsx,.pdf"></label>
+            <label class="field">PDF password, if it has one<input type="password" name="password" autocomplete="off"></label>
+            <details><summary class="text-link">Paste text instead</summary><label class="field">Text copied from a statement<textarea name="text" rows="6"></textarea></label></details>
+            <button class="button button-big">Read statement</button>
+        </form>
+        <section class="stage stage-lilac"><h2>Where to find it</h2><ol class="steps"><li><b>Your bank</b> is the most reliable. Download a CSV or Excel statement from net banking.</li><li><b>Google Pay, PhonePe and Paytm</b> let you download a statement from the payment history screen, usually as a PDF.</li><li>Photos and scans won't work, because there's no text to read.</li></ol><p class="ahead-hint">We read the file to list your payments, then discard it. Only the payments you tick are saved.</p></section>
+    </div>
+    {% else %}
+    <header class="page-head page-head-row"><div><h1>Check {{ rows | length }} payment{{ '' if rows | length == 1 else 's' }}</h1><p>Untick anything you don't want. Payments that look already logged start unticked.{% if more %} Only the newest {{ rows | length }} are shown; {{ more }} older ones were left out.{% endif %}</p></div></header>
+    <form method="POST" action="{{ url_for('save_import') }}" id="review">
+        {{ csrf_field() }}<input type="hidden" name="picked">
+        <ul class="panel rows review">{% for row in rows %}
+            <li data-date="{{ row.date }}" data-amount="{{ row.amount }}" data-kind="{{ row.kind }}">
+                <label class="repeat-keep"><input type="checkbox"{% if not row.repeat and not row.own %} checked{% endif %}><span class="sr-only">Include {{ row.name }}</span></label>
+                <div><label><span class="sr-only">Name</span><input data-name value="{{ row.name }}" maxlength="80"></label><small>{{ row.date | short_date }}{% if row.repeat %} · <mark>Looks already logged</mark>{% elif row.own %} · <mark>Between your own accounts</mark>{% endif %}</small></div>
+                <label><span class="sr-only">{{ 'Category' if row.kind == 'out' else 'Source' }}</span><select>{% for name in (categories if row.kind == 'out' else sources) %}<option{% if name == row.guess %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+                <strong{% if row.kind == 'in' %} class="is-plus"{% endif %}>{{ '+' if row.kind == 'in' }}{{ row.amount | rupees }}</strong></li>
+        {% endfor %}</ul>
+        <div class="review-bar"><p id="review-total" role="status"></p><a class="text-link" href="{{ url_for('statement') }}">Start again</a><button class="button">Save payments</button></div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/import.js') }}"></script>{% endblock %}

@@ -44,6 +44,8 @@
                 </div>
                 <button type="submit" class="btn-submit">Sign in</button>
             </form>
+            <button type="button" class="btn-passkey" id="passkey-login" hidden>Use a passkey</button>
+            <p class="passkey-error" id="passkey-error" role="alert" hidden></p>
         </div>
 
         <p class="auth-switch">
@@ -55,3 +57,4 @@
 </section>
 
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/passkey.js') }}"></script>{% endblock %}

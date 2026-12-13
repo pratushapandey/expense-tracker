@@ -481,3 +481,9 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto; }
 }
+
+/* Passkey sign-in */
+.btn-passkey { width: 100%; min-height: 44px; margin-top: 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--accent); font: 500 0.95rem var(--font-body); cursor: pointer; }
+.btn-passkey:hover { background: var(--accent-light); }
+.btn-passkey:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.passkey-error { margin-top: 0.6rem; color: var(--danger); font-size: 0.92rem; }

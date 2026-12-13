@@ -1,0 +1,13 @@
+Hi {{ name }},
+
+Your Cashlume account was just used to sign in from a new device.
+
+Device: {{ device }}
+Time: {{ when }}
+
+If this was you, there's nothing to do.
+
+If it wasn't, open Security, freeze your account and reset your password:
+{{ link }}
+
+Cashlume

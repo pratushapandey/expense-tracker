@@ -10,6 +10,11 @@
         <form method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="button button-light">Log out</button></form>
     </section>
     <section class="panel">
+        <h2>Security</h2>
+        <p>Fingerprint or face sign-in, two-step codes, signed-in devices and account freeze.</p>
+        <a class="button" href="{{ url_for('security') }}">Open security</a>
+    </section>
+    <section class="panel">
         <h2>Delete my account</h2>
         <p>This permanently removes your account, expenses, bills and budget. You can <a class="text-link" href="{{ url_for('export') }}">download your data</a> first.</p>
         <form method="POST" action="{{ url_for('delete_account') }}" data-confirm="Delete your account and everything in it?">

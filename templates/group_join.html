@@ -1,0 +1,16 @@
+{% extends "feature.html" %}
+{% block title %}Join a group — Cashlume{% endblock %}
+{% block content %}
+<div class="page page-narrow"><section class="panel">
+    <h1>Join {{ group.name }}</h1>
+    {% if not user %}
+    <p>Sign in or create a free account, and you'll come straight back here.</p>
+    <p class="join-links"><a class="button" href="{{ url_for('login') }}">Sign in</a> <a class="button button-light" href="{{ url_for('register') }}">Create account</a></p>
+    {% else %}
+    <p>Other people in the group will see the name you pick and the costs you add, but none of your own expenses.</p>
+    <form method="POST">{{ csrf_field() }}
+        <fieldset class="picks"><legend>Who are you?</legend>{% for p in free %}<label><input type="radio" name="member" value="{{ p.id }}"><span>{{ p.name }}</span></label>{% endfor %}<label><input type="radio" name="member" value="0" checked><span>Someone new</span></label></fieldset>
+        <button class="button">Join group</button></form>
+    {% endif %}
+</section></div>
+{% endblock %}

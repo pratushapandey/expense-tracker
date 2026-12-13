@@ -1,0 +1,55 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ group.name }} — Cashlume{% endblock %}
+{% set mine = owed[group.me] %}
+{% block content %}
+<div class="page">
+    <section class="stage stage-ink group-top">
+        <div><a href="{{ url_for('groups') }}">All groups</a><h1>{{ group.name }}</h1>
+            <p>{% if mine > 0 %}You're owed {{ mine | rupees }}{% elif mine %}You owe {{ -mine | rupees }}{% else %}You're all square{% endif %}</p></div>
+        <div class="group-spent"><strong>{{ spent | rupees }}</strong><span>{% if group.budget %}of {{ group.budget | rupees }} {% endif %}{{ 'spent this month' if group.kind == 'Home' else 'spent together' }}</span>
+            {% if group.budget %}<div class="wide-meter"><s style="width:{{ [spent / group.budget * 100, 100] | min | round(1) }}%"></s></div>{% if spent > group.budget %}<span>⚠ {{ (spent - group.budget) | rupees }} over budget</span>{% endif %}{% endif %}</div>
+    </section>
+
+    <div class="goal-grid">
+        <form method="POST" action="{{ url_for('add_group_expense', id=group.id) }}" id="share-form" class="ticket">
+            {{ csrf_field() }}
+            <h2>Add a shared cost</h2>
+            <label class="giant"><span class="sr-only">Amount in rupees</span><input name="amount" inputmode="decimal" placeholder="1,200" autocomplete="off" required></label>
+            <label class="field">What was it?<input name="note" maxlength="60" placeholder="Dinner" autocomplete="off"></label>
+            <div class="pair"><label class="field">Paid by<select name="paid_by">{% for p in people %}<option value="{{ p.id }}"{% if p.id == group.me %} selected{% endif %}>{{ p.name }}{{ ' (you)' if p.id == group.me }}</option>{% endfor %}</select></label>
+                <label class="field">Date<input type="date" name="date" value="{{ today }}" max="{{ today }}" required></label></div>
+            <fieldset class="picks"><legend>Split</legend><label><input type="radio" name="how" value="equal" checked><span>Evenly</span></label><label><input type="radio" name="how" value="custom"><span>Custom amounts</span></label></fieldset>
+            <ul class="sharers">{% for p in people %}<li><label><input type="checkbox" name="with_{{ p.id }}" value="1" data-with="{{ p.id }}" checked>{{ p.name }}{{ ' (you)' if p.id == group.me }}</label><output data-each="{{ p.id }}"></output>
+                <label class="money" hidden><span class="sr-only">Share for {{ p.name }}</span><input name="share_{{ p.id }}" inputmode="decimal" placeholder="0" autocomplete="off" data-share="{{ p.id }}"></label></li>{% endfor %}</ul>
+            <p class="ticket-note" id="share-note" role="status"></p>
+            <label class="tick"><input type="checkbox" name="log" value="1" id="share-log"> Also add my share to my expenses</label>
+            <label class="field" id="share-category" hidden>Category<select name="category">{% for name in categories %}<option{% if name == 'Travel' and group.kind == 'Trip' %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+            <button class="button button-big">Add cost</button>
+        </form>
+
+        <div class="group-side">
+            <section class="panel"><h2>Who's where</h2>
+                {% set most = [owed.values() | map('abs') | max, 1] | max %}
+                <ul class="owed">{% for p in people %}{% set sum = owed[p.id] %}<li><span>{{ p.name }}{{ ' (you)' if p.id == group.me }}</span><b class="{{ 'is-plus' if sum > 0 }}">{% if sum > 0 %}gets {{ sum | rupees }}{% elif sum %}owes {{ -sum | rupees }}{% else %}even{% endif %}</b><u aria-hidden="true"><s class="{{ 'is-in' if sum > 0 else 'is-out' }}" style="width:{{ (sum | abs / most * 50) | round(1) }}%;{{ 'left' if sum > 0 else 'right' }}:50%"></s></u></li>{% endfor %}</ul>
+                <form method="POST" action="{{ url_for('add_person', id=group.id) }}" class="one-line">{{ csrf_field() }}<label class="field"><span class="sr-only">New person's name</span><input name="name" maxlength="30" placeholder="Add a person" autocomplete="off" required></label><button class="button button-light">Add</button></form>
+            </section>
+            <section class="panel"><h2>Settle up</h2>
+                {% if moves %}<ul class="rows">{% for a, b, amount in moves %}<li><div><b>{{ names[a] }} pays {{ names[b] }}</b><small>{{ amount | rupees }}</small></div><form method="POST" action="{{ url_for('settle_up', id=group.id) }}" data-confirm="Mark {{ amount | rupees }} as paid? Cashlume doesn't move the money.">{{ csrf_field() }}<input type="hidden" name="from" value="{{ a }}"><input type="hidden" name="to" value="{{ b }}"><input type="hidden" name="amount" value="{{ amount }}"><button class="button button-light">Mark paid</button></form></li>{% endfor %}</ul>
+                {% else %}<p class="found-none">Everyone is even.</p>{% endif %}
+            </section>
+            <section class="panel"><h2>Invite them</h2><p class="ahead-hint">Anyone with this link can join, see this group and add costs. They won't see anything else of yours.</p>
+                <div class="one-line"><label class="field"><span class="sr-only">Invite link</span><input id="invite" readonly value="{{ link }}"></label><button type="button" class="button button-light" id="copy">Copy</button></div>
+                {% if owner %}<div class="row-actions"><form method="POST" action="{{ url_for('new_group_link', id=group.id) }}">{{ csrf_field() }}<button>Make a new link</button></form><form method="POST" action="{{ url_for('delete_group', id=group.id) }}" data-confirm="Delete this group for everyone?">{{ csrf_field() }}<button>Delete group</button></form></div>{% endif %}
+            </section>
+        </div>
+    </div>
+
+    <section class="panel"><h2>Everything so far</h2>
+        {% if entries %}<ul class="rows">{% for e in entries %}<li><div><b>{% if e.settles %}{{ names[e.paid_by] }} paid {{ names[e.shares.keys() | first] }}{% else %}{{ e.note }}{% endif %}</b><small>{{ e.date | short_date }}{% if not e.settles %} · {{ names[e.paid_by] }} paid · {% for id, part in e.shares.items() %}{{ names[id] }} {{ part | rupees }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</small></div><strong>{{ e.amount | rupees }}</strong>
+            <div class="row-actions"><form method="POST" action="{{ url_for('delete_group_expense', id=group.id, entry=e.id) }}" data-confirm="Remove this for everyone?">{{ csrf_field() }}<button>Remove</button></form></div></li>{% endfor %}</ul>
+        {% else %}<p class="found-none">No costs yet. Add the first one above.</p>{% endif %}
+    </section>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/group.js') }}"></script>{% endblock %}

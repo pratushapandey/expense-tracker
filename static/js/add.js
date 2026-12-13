@@ -22,6 +22,10 @@
         draw();
     }));
     document.querySelectorAll('[data-day]').forEach(button => button.addEventListener('click', () => { date.value = button.dataset.day; draw(); }));
+    document.querySelectorAll('[data-add-tag]').forEach(button => button.addEventListener('click', () => {
+        const tags = form.elements.tags, used = tags.value.toLowerCase().split(/[\s,#]+/).filter(Boolean);
+        if (!used.includes(button.dataset.addTag)) tags.value = [...used, button.dataset.addTag].join(', ');
+    }));
     ['input', 'change', 'restored'].forEach(type => form.addEventListener(type, draw));
     draw();
 })();

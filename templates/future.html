@@ -1,0 +1,34 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Future simulator — Cashlume{% endblock %}
+
+{% block content %}
+<div class="page">
+    <section class="stage stage-ink future-top">
+        <h1>In <span id="years-text"></span>, you could have</h1>
+        <strong id="future-total"></strong>
+        <p id="future-note" role="status"></p>
+    </section>
+    <div class="ahead-grid">
+        <section class="panel"><div class="panel-head"><h2>Year by year</h2><p class="key"><span class="key-put">Put in</span><span class="key-grown">Growth</span></p></div><div class="years" id="years"></div></section>
+        <form class="panel future-form" id="future-form">
+            <h2>What if…</h2>
+            <div class="pair"><label class="field">Income a month<span class="money"><input id="earned" inputmode="decimal" autocomplete="off" value="{{ ui.plain(earned // 100 * 100) or '40000' }}"></span></label>
+            <label class="field">Spending a month<span class="money"><input id="spent" inputmode="decimal" autocomplete="off" value="{{ ui.plain(spent // 100 * 100) or '30000' }}"></span></label></div>
+            <label class="field">Saved already<span class="money"><input id="start" inputmode="decimal" autocomplete="off" value="{{ ui.plain(start // 100 * 100) or '0' }}"></span></label>
+            <label>I spent <b id="cut-text"></b> less<input class="slider" type="range" id="cut" min="0" max="50" value="10"></label>
+            <label>My savings grew <b id="growth-text"></b> a year<input class="slider" type="range" id="growth" min="0" max="15" step="0.5" value="6"></label>
+            <label>Prices rose <b id="inflation-text"></b> a year<input class="slider" type="range" id="inflation" min="0" max="12" step="0.5" value="5"></label>
+            <label>I kept going for <b id="length-text"></b><input class="slider" type="range" id="length" min="1" max="30" value="10"></label>
+        </form>
+    </div>
+    <p class="ahead-hint">{{ 'Income and spending start from your recent months. ' if known }}This is arithmetic, not a promise: real returns go up and down, and you can lose money on investments.</p>
+    <form method="POST" action="{{ url_for('add_goal') }}" id="future-goal" class="stage stage-lilac future-goal" data-needs-login="future">
+        {{ csrf_field() }}<input type="hidden" name="target"><input type="hidden" name="due">
+        <div><h2>Like the look of it?</h2><p id="goal-text"></p></div>
+        <label class="field">Goal name<input name="name" maxlength="40" value="Future fund" required></label>
+        <button class="button">Make it a goal</button>
+    </form>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/future.js') }}"></script>{% endblock %}

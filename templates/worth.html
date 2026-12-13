@@ -1,0 +1,76 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Net worth and loans — Cashlume{% endblock %}
+
+{% set peak = [worth.own, worth.owe, 1] | max %}
+
+{% block content %}
+<div class="page">
+    <section class="stage flow-stage worth-stage">
+        <div class="flow">
+            <h1>{% if worth['items'] %}You're worth {{ worth.total | rupees }}{% else %}What are you worth?{% endif %}</h1>
+            <p>{% if worth['items'] %}Everything you own, minus everything you owe.{% else %}Add what you own and what you owe. Cashlume does the subtraction.{% endif %}</p>
+            <div class="flow-bars">
+                <p><span>You own</span><b>{{ worth.own | rupees }}</b></p><u><s class="is-in" style="width:{{ (worth.own / peak * 100) | round(1) }}%"></s></u>
+                <p><span>You owe</span><b>{{ worth.owe | rupees }}</b></p><u><s class="is-out" style="width:{{ (worth.owe / peak * 100) | round(1) }}%"></s></u>
+            </div>
+            {% if not user %}<p class="sample">Sample data</p>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('add_holding') }}" id="holding-form" class="ticket" data-needs-login="net-worth">
+            {{ csrf_field() }}
+            <h2>Add something</h2>
+            <label class="field">Type<select name="kind" id="kind"><optgroup label="You own">{% for kind in owned %}<option>{{ kind }}</option>{% endfor %}</optgroup><optgroup label="You owe">{% for kind in owed %}<option data-owed>{{ kind }}</option>{% endfor %}</optgroup></select></label>
+            <label class="field">Name (optional)<input name="name" maxlength="40" autocomplete="off" placeholder="Savings account"></label>
+            <label class="field"><span id="value-label">Value today</span><span class="money"><input name="value" inputmode="decimal" autocomplete="off" placeholder="50,000" required></span></label>
+            <div class="pair" data-for="owed">
+                <label class="field">Interest % a year<input name="rate" inputmode="decimal" autocomplete="off" placeholder="10.5"></label>
+                <label class="field">Monthly payment<span class="money"><input name="monthly" inputmode="decimal" autocomplete="off" placeholder="4,200"></span></label>
+            </div>
+            <label class="field" data-for="owed">Due day, to add it to your bills (optional)<input type="number" name="due_day" min="1" max="31"></label>
+            <label class="field" data-for="card">Credit limit (optional)<span class="money"><input name="credit_limit" inputmode="decimal" autocomplete="off" placeholder="80,000"></span></label>
+            <button class="button button-big">Add it</button>
+        </form>
+    </section>
+
+    {% if months | length > 1 %}
+    {% set most = [months | map(attribute='total') | map('abs') | max, 1] | max %}
+    <section class="panel"><h2>Month by month</h2>
+        <div class="month-pairs worth-months" style="--n:{{ months | length }}">{% for month in months %}<div tabindex="0" role="img" aria-label="{{ month.label }}: {{ month.total | rupees }}"><span><i class="{{ 'is-in' if month.total >= 0 else 'is-minus' }}" style="--h:{{ (month.total | abs / most * 100) | round(1) }}%"></i></span><b>{{ month.label }}</b><em>{{ month.total | rupees }}</em></div>{% endfor %}</div>
+    </section>
+    {% endif %}
+
+    {% set loans = worth['items'] | selectattr('owed') | list %}
+    {% if loans %}
+    <section class="loans" aria-label="What you owe">
+        {% for item in loans %}
+        <article class="panel loan" {% if item.monthly and item.value %}data-balance="{{ item.value }}" data-rate="{{ item.rate }}" data-emi="{{ item.monthly }}"{% endif %}>
+            <div class="panel-head"><h2>{{ item.name }}</h2><strong>{{ item.value | rupees }}</strong></div>
+            {% if not item.value %}<p>✓ Cleared</p>
+            {% elif item.monthly %}
+            <p data-result>{% if item.payoff %}Clear by {{ item.cleared_by.strftime('%B %Y') }}, with {{ item.payoff.interest | rupees }} in interest.{% else %}⚠ This payment doesn't cover the interest, so the loan keeps growing.{% endif %}</p>
+            <label>Pay <b data-extra>₹0</b> extra a month<input class="slider" type="range" min="0" max="{{ [item.monthly // 100, 1000] | max }}" step="100" value="0"></label>
+            {% elif item.credit_limit %}
+            {% set used = (item.value / item.credit_limit * 100) | round | int %}
+            <div class="wide-meter"><s style="width:{{ [used, 100] | min }}%"></s></div><p>{{ used }}% of your {{ item.credit_limit | rupees }} limit. {{ 'Under 30% is a common guide.' if used > 30 else "That's under the common 30% guide." }}</p>
+            {% else %}<p>Add it again with a monthly payment to see when it clears.</p>{% endif %}
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if worth['items'] %}
+    <section class="panel">
+        <h2>Everything on your list</h2>
+        <ul class="rows">{% for item in worth['items'] %}
+            <li><div><b>{{ item.name }}</b><small>{{ item.kind }}{% if item.monthly %} · {{ item.monthly | rupees }} a month{% endif %}</small></div>
+                <strong{% if not item.owed %} class="is-plus"{% endif %}>{{ '-' if item.owed and item.value }}{{ item.value | rupees }}</strong>
+                {% if item.id %}<div class="row-actions">
+                    <details class="worth-edit"><summary>Update</summary><form method="POST" action="{{ url_for('update_holding', id=item.id) }}" class="one-line">{{ csrf_field() }}<label class="money"><span class="sr-only">New value for {{ item.name }}</span><input name="value" inputmode="decimal" autocomplete="off" value="{{ ui.plain(item.value) or '0' }}" required></label><button class="button">Save</button></form></details>
+                    <form method="POST" action="{{ url_for('delete_holding', id=item.id) }}" data-confirm="Remove {{ item.name }}?">{{ csrf_field() }}<button>Remove</button></form></div>{% endif %}</li>
+        {% endfor %}</ul>
+        <p class="ahead-hint">Values stay as you typed them. Update them once a month to build your history.</p>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/worth.js') }}"></script>{% endblock %}

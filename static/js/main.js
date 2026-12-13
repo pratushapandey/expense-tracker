@@ -23,7 +23,7 @@ const PENDING = 'cashlume.pending-form';
 function askToSignIn(form) {
     if (!document.body.hasAttribute('data-guest')) return false;
     const fields = [...form.elements]
-        .filter(f => (f.name || f.id) && f.name !== 'csrf_token' && f.type !== 'password' && (f.type !== 'radio' || f.checked))
+        .filter(f => (f.name || f.id) && f.name !== 'csrf_token' && f.type !== 'password' && f.type !== 'file' && (f.type !== 'radio' || f.checked))
         .filter(f => f.type === 'hidden' || f.type === 'radio' || f.value !== f.defaultValue) // only what they changed
         .map(f => [f.name || f.id, f.value]);
     try { sessionStorage.setItem(PENDING, JSON.stringify({ id: form.id, fields })); } catch { /* they'll retype it */ }

@@ -59,6 +59,18 @@
             {% else %}<p>Save for a trip, a gadget or a rainy day</p>{% endif %}
         </a>
 
+        <a class="tile tile-health" href="{{ url_for('insights') }}">
+            <h2>Health score</h2>
+            {% if health and health.score is not none %}<i class="score-ring" style="--p:{{ health.score }}"><b>{{ health.score }}</b></i><p>{{ health.label }}, from {{ health.checks | length }} checks</p>
+            {% else %}<p>Add income and a budget to get yours</p>{% endif %}
+        </a>
+
+        <a class="tile tile-worth" href="{{ url_for('worth') }}">
+            <h2>Net worth</h2>
+            {% if worth and worth['items'] %}<strong>{{ worth.total | rupees }}</strong><p>{{ worth.own | rupees }} owned, {{ worth.owe | rupees }} owed</p>
+            {% else %}<p>Add what you own and owe to see it</p>{% endif %}
+        </a>
+
         <a class="tile tile-forecast{{ ' is-short' if outlook and outlook.short }}" href="{{ url_for('forecast') }}">
             <h2>Next 30 days</h2>
             {% if outlook and outlook.line %}

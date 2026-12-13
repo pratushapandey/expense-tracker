@@ -14,14 +14,19 @@ Numbers refer to the 283-item feature list.
 - **Payments:** UPI links and QR codes that open the person's own UPI app (182), equal splitting (221, 222).
 - **Protection:** rate limits (215, 216), server-side ownership checks (214), consent and privacy pages (266, 267), Indian number format (249).
 
+- **Health score and insights:** score, savings rate, unusual spending, month-end predictions by category, no-spend challenges (40, 54, 61, 62, 65, 79).
+- **Net worth and loans:** assets, investments, cards and loans entered by hand, payoff date, interest, monthly history (127, 135–137, 139–141, 144–158).
+- **Future simulator:** income, spending, growth and inflation over 1 to 30 years (56, 66, 68, 159, 161).
+- **Groups:** custom splits, trips, shared and family budgets, invites, settling up (223, 224, 228–230, 232, 233, 236).
+- **Reports:** PDF, Excel, April to March year, tax and GST tags (131, 132, 248, 251, 252).
+- **Statement import:** CSV, Excel, PDF or pasted text, with review and repeat check (15, 22, 241–243).
+- **Security:** two-step sign-in, passkeys, devices, new-device email, freeze, activity log (3, 4, 7–9, 199, 208, 209, 217).
+
 ## Next, with no outside accounts needed
-1. **More forecasting:** predictions by category (54), future savings (56), longer what-if simulator (66, 161).
-2. **Insights:** financial health score (61), savings rate (62), unusual spending (40, 65), habits, no-spend challenges (79, 80).
-3. **Debt and net worth:** loans, EMI, interest, payoff date (135–143), assets, investments and net worth entered by hand (127, 145–159).
-4. **Groups and trips:** custom splits, trip costs, settling up (223, 229–238), shared household budgets (224–227).
-5. **Reports:** PDF and Excel (131, 132), April to March year (248), tax and GST labels (251, 252).
-6. **Statement import:** bank, Google Pay, PhonePe and Paytm files (15, 241–243).
-7. **Security:** authenticator-app 2FA (3), device list and alerts (7, 8, 208), passkeys for fingerprint and face (4), account freeze (199), activity log (217).
+- Voice entry using the browser's own speech feature (43).
+- Shared savings goals and view-only group members (226, 227).
+- Importing more bank layouts, once there are real statements to test with.
+- Trip costs in other currencies with a rate typed by hand (234).
 
 ## Needs a paid service
 - **AI assistant, summaries and voice** (32–48, 130, 162): an AI provider key, charged by use.

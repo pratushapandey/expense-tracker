@@ -1,5 +1,6 @@
 """SQLite storage. Amounts are whole paise, so totals never pick up rounding errors."""
 
+import secrets
 import sqlite3
 from datetime import date, timedelta
 
@@ -17,7 +18,11 @@ CREATE TABLE IF NOT EXISTS users (
     monthly_budget INTEGER,
     google_id TEXT,
     balance INTEGER,
-    balance_date TEXT
+    balance_date TEXT,
+    totp TEXT,
+    totp_next TEXT,
+    totp_step INTEGER NOT NULL DEFAULT 0,
+    frozen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS attempts (
     key TEXT NOT NULL,
@@ -65,6 +70,84 @@ CREATE TABLE IF NOT EXISTS income (
     note TEXT NOT NULL DEFAULT '',
     since_balance INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS devices (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    seen INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    what TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS passkeys (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    public_key BLOB NOT NULL,
+    uses INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    added INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS groups (
+    id INTEGER PRIMARY KEY,
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    budget INTEGER,
+    token TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS members (
+    id INTEGER PRIMARY KEY,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    UNIQUE (group_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS group_expenses (
+    id INTEGER PRIMARY KEY,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    paid_by INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    note TEXT NOT NULL,
+    date TEXT NOT NULL,
+    settles INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS group_shares (
+    expense_id INTEGER NOT NULL REFERENCES group_expenses(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    PRIMARY KEY (expense_id, member_id)
+);
+CREATE TABLE IF NOT EXISTS challenges (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    days INTEGER NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    start TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS holdings (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    value INTEGER NOT NULL CHECK (value >= 0),
+    rate INTEGER NOT NULL DEFAULT 0,
+    monthly INTEGER NOT NULL DEFAULT 0,
+    credit_limit INTEGER
+);
+CREATE TABLE IF NOT EXISTS worth_history (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    PRIMARY KEY (user_id, month)
+);
 CREATE TABLE IF NOT EXISTS not_repeating (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     key TEXT NOT NULL,
@@ -111,6 +194,8 @@ def init_db():
     for table, column, kind in (
             ("users", "google_id", "TEXT"), ("expenses", "tags", "TEXT NOT NULL DEFAULT ''"),
             ("users", "balance", "INTEGER"), ("users", "balance_date", "TEXT"),
+            ("users", "totp", "TEXT"), ("users", "totp_next", "TEXT"), ("users", "totp_step", "INTEGER NOT NULL DEFAULT 0"),
+            ("users", "frozen", "INTEGER NOT NULL DEFAULT 0"),
             ("expenses", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
             ("income", "since_balance", "INTEGER NOT NULL DEFAULT 1")):
         if column not in [row["name"] for row in db.execute(f"PRAGMA table_info({table})")]:
@@ -161,6 +246,20 @@ def seed_db(email, password):
             for back, amount in zip(range(len(prices), 0, -1), prices):
                 db.execute("INSERT INTO expenses (user_id, amount, category, date, note) VALUES (?, ?, ?, ?, ?)",
                            (user_id, amount, category, add_months(today + timedelta(days=ahead), -back).isoformat(), name))
+        db.executemany("INSERT INTO holdings (user_id, kind, name, value, rate, monthly, credit_limit) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       [(user_id, "Bank account", "Savings account", 2850000, 0, 0, None),
+                        (user_id, "Mutual fund", "Index fund SIP", 8400000, 0, 300000, None),
+                        (user_id, "EPF", "EPF", 14500000, 0, 0, None),
+                        (user_id, "Loan", "Bike loan", 5200000, 1050, 420000, None),
+                        (user_id, "Credit card", "Credit card", 860000, 0, 0, 8000000)])
+        trip = db.execute("INSERT INTO groups (owner_id, name, kind, budget, token) VALUES (?, 'Goa trip', 'Trip', 3000000, ?)",
+                          (user_id, secrets.token_urlsafe(16))).lastrowid
+        people = [db.execute("INSERT INTO members (group_id, user_id, name) VALUES (?, ?, ?)", (trip, who, name)).lastrowid
+                  for who, name in ((user_id, "Asha"), (None, "Priya"), (None, "Ravi"))]
+        for payer, amount, note in ((0, 960000, "Beach house"), (1, 360000, "Scooters"), (2, 210000, "Dinner")):
+            cost = db.execute("INSERT INTO group_expenses (group_id, paid_by, amount, note, date) VALUES (?, ?, ?, ?, ?)",
+                              (trip, people[payer], amount, note, today.isoformat())).lastrowid
+            db.executemany("INSERT INTO group_shares VALUES (?, ?, ?)", [(cost, person, amount // 3) for person in people])
         db.execute("UPDATE users SET balance = 2850000, balance_date = ? WHERE id = ?", (today.isoformat(), user_id))
         for table in ("expenses", "income"):
             db.execute(f"UPDATE {table} SET since_balance = 0 WHERE user_id = ?", (user_id,))

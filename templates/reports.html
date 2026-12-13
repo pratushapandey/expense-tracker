@@ -1,0 +1,29 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Report {{ start }} to {{ end }} — Cashlume{% endblock %}
+{% block content %}
+<div class="page report">
+    <header class="page-head page-head-row no-print"><h1>Reports</h1>
+        <nav class="ranges" aria-label="Period">{% for key, label in (('month', 'This month'), ('last-month', 'Last month'), ('year', 'This financial year'), ('last-year', 'Last financial year')) %}<a href="{{ url_for('reports', range=key) }}"{% if choice == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    </header>
+    <div class="report-tools no-print">
+        <form class="dates" action="{{ url_for('reports') }}"><input type="hidden" name="range" value="custom"><label>From <input type="date" name="from" value="{{ start }}" max="{{ today }}" required></label><label>To <input type="date" name="to" value="{{ end }}" max="{{ today }}" required></label><button class="button button-light">Show</button></form>
+        <div><button type="button" class="button" id="print">Print or save as PDF</button>
+        <form action="{{ url_for('report_xlsx') }}" id="xlsx-form" data-needs-login="reports"><input type="hidden" name="range" value="custom"><input type="hidden" name="from" value="{{ start }}"><input type="hidden" name="to" value="{{ end }}"><button class="button button-light">Download Excel</button></form></div>
+    </div>
+
+    <article class="paper">
+        <header><div><b>◈ Cashlume</b><h2>Income and spending</h2></div><p>{{ start | short_date }}{{ ' ' ~ start.year if start.year == today.year }} to {{ end | short_date }}{{ ' ' ~ end.year if end.year == today.year }}<br>{{ user.name if user else 'Sample data' }}</p></header>
+        <dl class="paper-totals"><div><dt>Money in</dt><dd>{{ data['in'] | rupees }}</dd></div><div><dt>Money out</dt><dd>{{ data.out | rupees }}</dd></div><div><dt>{{ 'Kept' if data['in'] >= data.out else 'Overspent' }}</dt><dd>{{ (data['in'] - data.out) | abs | rupees }}</dd></div></dl>
+        <div class="two-up">
+            <section><h3>Where it went</h3><table>{% for name, amount in data.categories %}<tr><td>{{ name }}</td><td class="bar"><s style="width:{{ (amount / data.categories[0][1] * 100) | round }}%;background:{{ categories.get(name, '#7a7391') }}"></s></td><td>{{ amount | rupees }}</td></tr>{% else %}<tr><td>No spending in these dates</td></tr>{% endfor %}</table></section>
+            <section><h3>Where it came from</h3><table>{% for name, amount in data.sources %}<tr><td>{{ name }}</td><td>{{ amount | rupees }}</td></tr>{% else %}<tr><td>No income in these dates</td></tr>{% endfor %}</table>
+                <h3>Tax tags</h3><table>{% for tag, name, amount in data.tax %}<tr><td>{{ name }} <small>#{{ tag }}</small></td><td>{{ amount | rupees }}</td></tr>{% else %}<tr><td>None yet. Tag an expense {{ tax_tags.keys() | map('replace', '', '#', 1) | join(', ') }} to add it up here.</td></tr>{% endfor %}</table></section>
+        </div>
+        {% if data.months | length > 1 %}<section><h3>Month by month</h3><table class="paper-months"><tr><th>Month</th><th>In</th><th>Out</th><th>Difference</th></tr>{% for month in data.months %}<tr><td>{{ month.label }}</td><td>{{ month['in'] | rupees }}</td><td>{{ month.out | rupees }}</td><td>{{ (month['in'] - month.out) | rupees }}</td></tr>{% endfor %}</table></section>{% endif %}
+        {% if data.spent %}<section class="paper-list"><h3>Every expense</h3><table><tr><th>Date</th><th>For</th><th>Category</th><th>Amount</th></tr>{% for row in data.spent[:1000] %}<tr><td>{{ row.date | short_date }}</td><td>{{ row.note or '–' }}</td><td>{{ row.category }}</td><td>{{ row.amount | rupees }}</td></tr>{% endfor %}</table>{% if data.spent | length > 1000 %}<p>The Excel file has the other {{ data.spent | length - 1000 }}.</p>{% endif %}</section>{% endif %}
+        <footer>Tax tags only add up what you labelled. Check what you can claim with a tax professional.</footer>
+    </article>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/reports.js') }}"></script>{% endblock %}
