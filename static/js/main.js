@@ -117,3 +117,11 @@ const allowsCookies = kind => Boolean(cookieChoice()?.[kind]);
     card.hidden = Boolean(cookieChoice());
     show();
 })();
+
+// After a form, the page can open part-way down. Put any message in that part, where it will be seen.
+(() => {
+    const part = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    const messages = document.querySelectorAll('.main-content > .flash');
+    if (!part || !part.matches('section') || !messages.length) return;
+    (part.querySelector(':scope > h2, :scope > .panel-head') || part.firstElementChild)?.after(...messages);
+})();

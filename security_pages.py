@@ -69,7 +69,7 @@ def security():
         link=f"otpauth://totp/Cashlume:{quote(g.user['email'])}?secret={g.user['totp_next']}&issuer=Cashlume" if g.user["totp_next"] else None,
         email_pending=db.execute("SELECT 1 FROM email_codes WHERE user_id = ? AND purpose = 'setup' AND at > ?",
                                  (g.user["id"], int(time.time()) - CODE_MINUTES * 60)).fetchone() and not g.user["two_email"],
-        ways=ways(g.user), can_email=can_email(), codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
+        ways=ways(g.user), email_always=email_ready() and not g.user["totp"], can_email=can_email(), codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
         passkeys=db.execute("SELECT * FROM passkeys WHERE user_id = ? ORDER BY added", mine).fetchall(),
         devices=[{**dict(row), "here": row["token_hash"] == device_hash(session["device"])}
                  for row in db.execute("SELECT * FROM devices WHERE user_id = ? ORDER BY seen DESC", mine)],
@@ -83,14 +83,21 @@ def security():
 CODE_MINUTES, TAP_SECONDS = 10, 120
 
 
+def email_ready():
+    """Are the email settings complete and accepted? Wrong settings must not lock anybody out."""
+    config = app.config
+    return bool(config["SMTP_HOST"] and (not config["SMTP_USER"] or config["SMTP_PASSWORD"]) and not mailer.refused(config))
+
+
 def ways(row):
-    """The second steps this person has turned on."""
-    return [way for way, on in (("app", row["totp"]), ("email", row["two_email"]), ("tap", row["two_tap"])) if on]
+    """This person's second steps. Once the site can send email, everyone without an authenticator app gets an emailed code."""
+    email = row["two_email"] or (email_ready() and not row["totp"])
+    return [way for way, on in (("app", row["totp"]), ("email", email), ("tap", row["two_tap"])) if on]
 
 
 def can_email():
     """In development, emails are printed in the terminal instead."""
-    return bool(app.config["SMTP_HOST"] or app.debug or app.testing)
+    return email_ready() or (not app.config["SMTP_HOST"] and (app.debug or app.testing))
 
 
 def email_code_hash(owner, purpose, browser, code):
@@ -109,10 +116,13 @@ def send_email_code(row, purpose, browser):
     with get_db() as db:
         db.execute("INSERT OR REPLACE INTO email_codes VALUES (?, ?, ?, ?)",
                    (row["id"], purpose, email_code_hash(row["id"], purpose, browser, code), int(time.time())))
-    mailer.send(app, row["email"], "Your Cashlume code",
+    sent = mailer.send(app, row["email"], "Your Cashlume code",
                 f"Hi {row['name']},\n\nYour Cashlume code is {code}. It works once, for {CODE_MINUTES} minutes.\n\n"
                 "Never share it. Nobody from Cashlume will ask for it. If you weren't signing in, someone may know your password, "
-                f"so change it: {app.config['SITE_URL']}{url_for('forgot_password')}\n\nCashlume\n")
+                f"so change it: {app.config['SITE_URL']}{url_for('forgot_password')}\n\nCashlume\n", wait=True)
+    if not sent and app.config["SMTP_HOST"]:  # without settings, development prints it in the terminal instead
+        flash("We couldn't send the email just now. Wait a minute, then ask for a new code.", "error")
+        return False
     return True
 
 
@@ -176,9 +186,11 @@ def turn_on_two_step():
 @app.route("/security/email/start", methods=["POST"])
 @login_required
 def start_email_codes():
+    """No password is asked for, because the code itself proves the inbox is theirs."""
     if not can_email():
-        flash("This site can't send email yet, so email codes aren't available.", "error")
-    elif not g.user["two_email"] and confirmed() and send_email_code(g.user, "setup", session["device"]):
+        flash("No code was sent: the mail server refused the address or app password in .env." if app.debug and app.config["SMTP_PASSWORD"]
+              else "This site can't send email yet, so email codes aren't available.", "error")
+    elif not g.user["two_email"] and send_email_code(g.user, "setup", session["device"]):
         flash("We've emailed you a code. Enter it below.")
     return redirect(url_for("security", _anchor="two-step"))
 
@@ -278,6 +290,28 @@ def tap_request(waiting):
     return {**dict(row), "state": "late" if late else row["state"]}
 
 
+def wrong_code(row, purpose, browser):
+    """Use up the code in the form: from the app, an email or the recovery list. Returns what's wrong, or None."""
+    key, code = f"code:{row['id']}", request.form.get("code", "")
+    if not allowed(key, 10, 15):
+        return "Too many tries. Wait 15 minutes."
+    step = row["totp"] and matching_step(row["totp"], code, row["totp_step"])
+    with get_db() as db:
+        if step:
+            right = db.execute("UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?", (step, row["id"], step)).rowcount
+        else:
+            right = "email" in ways(row) and use_email_code(row["id"], purpose, browser, code)
+    if not right and not step:
+        with get_db() as db:
+            right = db.execute("DELETE FROM recovery_codes WHERE user_id = ? AND hash = ?", (row["id"], hash_code(code))).rowcount
+        if right:
+            record(row["id"], "Used a recovery code")
+    if right:
+        return None
+    count_attempt(key)
+    return "That code isn't right, or was already used."
+
+
 @app.route("/login/code", methods=["GET", "POST"])
 def second_step():
     """The second step, after a correct password or password reset."""
@@ -294,25 +328,9 @@ def second_step():
                 return finish_second_step(row)
         error = "Nobody has tapped the right number yet."
     elif request.method == "POST":
-        key, code = f"code:{row['id']}", request.form.get("code", "")
-        if not allowed(key, 10, 15):
-            error = "Too many tries. Wait 15 minutes."
-        else:
-            step = row["totp"] and matching_step(row["totp"], code, row["totp_step"])
-            recovery = False
-            with get_db() as db:
-                if step:
-                    right = db.execute("UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?", (step, row["id"], step)).rowcount
-                else:
-                    right = row["two_email"] and use_email_code(row["id"], "sign-in", waiting["key"], code)
-                    if not right:
-                        right = recovery = db.execute("DELETE FROM recovery_codes WHERE user_id = ? AND hash = ?", (row["id"], hash_code(code))).rowcount
-            if right:
-                if recovery:
-                    record(row["id"], "Used a recovery code")
-                return finish_second_step(row)
-            count_attempt(key)
-            error = "That code isn't right, or was already used."
+        error = wrong_code(row, "sign-in", waiting["key"])
+        if not error:
+            return finish_second_step(row)
     asked = tap_request(waiting) if waiting["way"] == "tap" else None
     name, _, place = row["email"].partition("@")
     return render_template("code.html", error=error, wanted=wanted_feature(), way=waiting["way"], asked=asked, sent=waiting.get("sent"),
@@ -498,10 +516,40 @@ def sign_out_device():
 @app.route("/security/freeze", methods=["POST"])
 @login_required
 def freeze():
-    """Freezing is instant. Unfreezing needs the password."""
-    frozen = bool(g.user["frozen"])
-    if frozen and not confirmed():
+    """Freezing and unfreezing both need the password, then a code if two-step sign-in is on."""
+    if not confirmed():
         return redirect(url_for("security"))
+    if not ways(g.user):
+        return switch_freeze()
+    # The page says which way it was going, so a second tab can't turn a freeze into an unfreeze.
+    session["freeze"] = {"at": int(time.time()), "to": not g.user["frozen"]}
+    if "email" in ways(g.user):
+        send_email_code(g.user, "freeze", session["device"])
+    return redirect(url_for("freeze_code"))
+
+
+@app.route("/security/freeze/code", methods=["GET", "POST"])
+@login_required
+def freeze_code():
+    asked = session.get("freeze")
+    if not asked or time.time() - asked["at"] > 900 or asked["to"] == bool(g.user["frozen"]):
+        session.pop("freeze", None)
+        return redirect(url_for("security"))
+    error = None
+    if request.method == "POST" and request.form.get("again"):
+        if "email" in ways(g.user) and send_email_code(g.user, "freeze", session["device"]):
+            flash("We've emailed you a new code.")
+        return redirect(url_for("freeze_code"))
+    if request.method == "POST":
+        error = wrong_code(g.user, "freeze", session["device"])
+        if not error:
+            session.pop("freeze")
+            return switch_freeze()
+    return render_template("freeze_code.html", error=error, ways=ways(g.user)), 400 if error else 200
+
+
+def switch_freeze():
+    frozen = bool(g.user["frozen"])
     with get_db() as db:
         db.execute("UPDATE users SET frozen = ? WHERE id = ?", (not frozen, g.user["id"]))
         if not frozen:

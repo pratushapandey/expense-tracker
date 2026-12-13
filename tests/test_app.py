@@ -35,7 +35,7 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def client(tmp_path):
-    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), SMTP_HOST=None,
+    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), SMTP_HOST=None, SMTP_USER=None, SMTP_PASSWORD=None,
                       TRUSTED_HOSTS=None, SESSION_COOKIE_SECURE=False)
     with app.app_context():
         init_db()
@@ -415,7 +415,10 @@ def test_mail_is_encrypted_and_sent(monkeypatch):
         def __enter__(self): return self
         def __exit__(self, *_): pass
         def starttls(self, context): steps.append("encrypted")
-        def login(self, user, password): steps.append((user, password))
+        esmtp_features = {"auth": " LOGIN PLAIN"}
+        def ehlo(self): pass
+        def auth_plain(self): pass
+        def auth(self, how, answer): steps.append((self.user, self.password))
         def send_message(self, message): steps.append((message["To"], message.get_content().strip()))
 
     class Now:
@@ -974,7 +977,7 @@ def test_signing_out_devices_and_new_device_email(client, monkeypatch):
 
 def test_freezing(client):
     join(client)
-    post(client, "/security/freeze")
+    post(client, "/security/freeze", confirm="long-password")
     assert b"frozen" in post(client, "/expenses/add", amount="5", category="Food").data
     assert rows("SELECT * FROM expenses") == []
     assert client.get("/expenses.csv").status_code == 302 and client.get("/dashboard").status_code == 200
@@ -1108,6 +1111,7 @@ def test_payment_locations_are_rounded_compared_and_deletable(client):
 @pytest.fixture
 def outbox(monkeypatch):
     sent = []
+    monkeypatch.setattr(mailer, "refused", lambda config: False)
     monkeypatch.setattr(mailer, "send", lambda app, to, subject, body, wait=False: sent.append((to, body)) or True)
     return sent
 
@@ -1433,7 +1437,7 @@ def emailed_code(outbox):
 
 
 def turn_on_email(client, outbox):
-    post(client, "/security/email/start", confirm="long-password")
+    post(client, "/security/email/start")
     return post(client, "/security/email/on", code=emailed_code(outbox)).data
 
 
@@ -1443,7 +1447,7 @@ def password_step(client):
 
 def test_email_codes(client, outbox):
     join(client)
-    assert b"nothing changed" in post(client, "/security/email/start", confirm="wrong").data and not outbox
+    assert b'value="asha@example.com" readonly' in client.get("/security").data
     assert b"recovery codes now" in turn_on_email(client, outbox)
     old = emailed_code(outbox)
     post(client, "/logout")
@@ -1559,3 +1563,73 @@ def test_password_saving_script_gets_the_next_page(client):
     reply = sign_in("long-password")
     assert reply.get_json() == {"next": "/bills"} and "Location" not in reply.headers and "Content-Security-Policy" in reply.headers
     assert b"data-guest" not in client.get("/dashboard").data
+
+
+def test_everyone_gets_an_email_code_once_email_works(client, outbox):
+    join(client)
+    post(client, "/logout")
+    app.config.update(SMTP_HOST="mail", SMTP_USER="me", SMTP_PASSWORD=None)  # half filled in: nobody is locked out
+    password_step(client)
+    assert b"data-guest" not in client.get("/dashboard").data
+    post(client, "/logout")
+    app.config["SMTP_PASSWORD"] = "secret"
+    post(client, "/login", email="asha@example.com", password="wrong-password")
+    assert outbox == []  # only the right password sends a code
+    assert b"One more step" in password_step(client) and outbox[-1][0] == "asha@example.com"
+    assert b"data-guest" in client.get("/dashboard").data
+    post(client, "/login/code", code=emailed_code(outbox))
+    assert b"data-guest" not in client.get("/dashboard").data
+    assert b"always on" in client.get("/security").data
+    other = app.test_client()
+    assert b"One more step" in join(other, email="ravi@example.com").data
+    post(other, "/login/code", code=emailed_code(outbox))
+    assert b"data-guest" not in other.get("/dashboard").data
+
+
+def test_a_code_that_could_not_be_sent_says_so(client, monkeypatch):
+    join(client)
+    post(client, "/logout")
+    app.config.update(SMTP_HOST="mail", SMTP_USER="me", SMTP_PASSWORD="secret")
+    monkeypatch.setattr(mailer, "refused", lambda config: False)
+    monkeypatch.setattr(mailer, "send", lambda *args, **kwargs: False)
+    page = password_step(client)
+    assert b"couldn&#39;t send the email" in page and b"Sent to" not in page
+
+
+def test_a_refused_mail_password_locks_nobody_out(client, monkeypatch):
+    join(client)
+    post(client, "/logout")
+    app.config.update(SMTP_HOST="mail", SMTP_USER="me", SMTP_PASSWORD="wrong")
+    tries = []
+
+    def answer(error):
+        def connect(config):
+            tries.append(1)
+            raise error
+        monkeypatch.setattr(mailer, "connect", connect)
+        mailer.last_check["for"] = None
+
+    answer(OSError("offline"))  # a passing problem must not switch the second step off
+    assert not mailer.refused(app.config)
+    answer(mailer.smtplib.SMTPAuthenticationError(454, b"later"))
+    assert not mailer.refused(app.config)
+    answer(mailer.smtplib.SMTPAuthenticationError(535, b"no"))
+    assert mailer.refused(app.config) and mailer.refused(app.config) and len(tries) == 3
+    password_step(client)
+    assert b"data-guest" not in client.get("/dashboard").data
+
+
+def test_freezing_needs_the_password_and_the_second_step(client, outbox):
+    frozen = lambda: rows("SELECT frozen FROM users WHERE id = 1")[0]["frozen"]
+    join(client)
+    post(client, "/security/freeze")
+    assert not frozen()
+    turn_on_email(client, outbox)
+    for want in (1, 0):
+        assert b"Confirm it" in post(client, "/security/freeze", confirm="long-password").data and frozen() != want
+        code = emailed_code(outbox)
+        assert b"right" in post(client, "/security/freeze/code", code="nope").data and frozen() != want
+        post(client, "/security/freeze/code", code=code)
+        assert frozen() == want
+    post(client, "/security/freeze/code", code=code)  # nothing is waiting any more
+    assert not frozen()

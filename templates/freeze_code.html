@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Confirm it's you — Cashlume{% endblock %}
+{% block content %}
+<section class="auth-section"><div class="auth-container">
+    <div class="auth-header"><h1 class="auth-title">Confirm it's you</h1><p class="auth-subtitle">{{ 'One more step to unfreeze your account.' if user.frozen else 'One more step to freeze your account.' }}</p></div>
+    <div class="auth-card">
+        {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
+        <p class="tap-note">{{ 'Enter the code from your authenticator app or your email, or a recovery code.' if 'app' in ways and 'email' in ways else 'Enter the code from your authenticator app, or a recovery code.' if 'app' in ways else 'Enter the code we emailed you, or a recovery code.' }}</p>
+        <form method="POST">{{ csrf_field() }}
+            <div class="form-group"><label for="code">Code</label><input id="code" name="code" class="form-input" autocomplete="one-time-code" autocapitalize="none" maxlength="20" required autofocus></div>
+            <button type="submit" class="btn-submit">{{ 'Unfreeze' if user.frozen else 'Freeze now' }}</button></form>
+        {% if 'email' in ways %}<form method="POST" class="other-ways">{{ csrf_field() }}<button name="again" value="1">Send a new code</button></form>{% endif %}
+    </div>
+    <p class="auth-switch"><a href="{{ url_for('security') }}">Cancel</a></p>
+</div></section>
+{% endblock %}

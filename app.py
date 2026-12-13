@@ -71,7 +71,7 @@ FEATURES = {
 LANGUAGES = {"en": "English", "hi": "हिन्दी", "bn": "বাংলা"}
 # Signed-in people without a mobile number can still reach these. Everything else asks for it first.
 NO_PHONE_NEEDED = {"static", "landing", "login", "register", "logout", "account", "settings", "save_details", "set_language",
-                   "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze",
+                   "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze", "freeze_code",
                    "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password"}
 INDIA = timezone(timedelta(hours=5, minutes=30))
 ACCOUNT_KINDS = ("Bank account", "Credit card")
@@ -237,7 +237,7 @@ def load_user():
         if not secrets.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
             abort(400, "This page was open too long. Go back, refresh it and try again.")
     if g.user and g.user["frozen"] and (request.method == "POST" or request.endpoint in DOWNLOADS) \
-            and request.endpoint not in ("freeze", "logout", "sign_out_device"):
+            and request.endpoint not in ("freeze", "freeze_code", "logout", "sign_out_device"):
         flash("Your account is frozen, so nothing was changed. Unfreeze it here first.", "error")
         return redirect(url_for("security"))
     if g.user and not g.user["phone"] and request.endpoint not in NO_PHONE_NEEDED and request.endpoint:
@@ -507,8 +507,7 @@ def register():
             except sqlite3.IntegrityError:
                 error = "That email already has an account. Sign in instead."
             else:
-                sign_in(new_id)
-                return after_sign_in()
+                return finish_sign_in(new_id)  # the emailed code also proves the address is theirs
     return render_template("register.html", error=error, countries=countries(), wanted=wanted_feature()), 400 if error else 200
 
 

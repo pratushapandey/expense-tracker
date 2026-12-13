@@ -1529,5 +1529,19 @@ window.PHRASES = {
     "Turned off tap the number": "নম্বরে চাপা বন্ধ করা হয়েছে",
     "Approved a sign-in on {*}": "{}-এ সাইন ইন অনুমোদন করা হয়েছে",
     "Blocked a sign-in on {*}": "{}-এ সাইন ইন আটকানো হয়েছে",
-    "We always need one cookie to keep you signed in. Remembering your preferences is optional, and off until you agree. No ads, no tracking.": "সাইন ইন রাখতে একটি কুকি সবসময় লাগে। আপনার পছন্দ মনে রাখা ঐচ্ছিক, এবং সম্মতি না দেওয়া পর্যন্ত বন্ধ। বিজ্ঞাপন নেই, ট্র্যাকিং নেই।"
+    "We always need one cookie to keep you signed in. Remembering your preferences is optional, and off until you agree. No ads, no tracking.": "সাইন ইন রাখতে একটি কুকি সবসময় লাগে। আপনার পছন্দ মনে রাখা ঐচ্ছিক, এবং সম্মতি না দেওয়া পর্যন্ত বন্ধ। বিজ্ঞাপন নেই, ট্র্যাকিং নেই।",
+    "This is always on. Set it up once to get recovery codes, in case you can't open your email.": "এটি সবসময় চালু। রিকভারি কোড পেতে একবার সেট করুন, যাতে ইমেল খুলতে না পারলেও চলে।",
+    "We couldn't send the email just now. Wait a minute, then ask for a new code.": "এখন ইমেল পাঠানো গেল না। এক মিনিট অপেক্ষা করে নতুন কোড চান।",
+    "Your sign-in email": "আপনার সাইন ইন ইমেল",
+    "Send code": "কোড পাঠান",
+    "Code from the email": "ইমেলে পাওয়া কোড",
+    "Check code": "কোড যাচাই করুন",
+    "It works for 10 minutes. Look in spam if you can't see it.": "এটি 10 মিনিট চলবে। না দেখলে স্প্যাম দেখুন।",
+    "Confirm it's you": "নিশ্চিত করুন এটি আপনি",
+    "One more step to unfreeze your account.": "অ্যাকাউন্ট আবার চালু করতে আর একটি ধাপ।",
+    "One more step to freeze your account.": "অ্যাকাউন্ট ফ্রিজ করতে আর একটি ধাপ।",
+    "Enter the code from your authenticator app or your email, or a recovery code.": "অথেন্টিকেটর অ্যাপ বা ইমেলের কোড, অথবা রিকভারি কোড দিন।",
+    "Enter the code from your authenticator app, or a recovery code.": "অথেন্টিকেটর অ্যাপের কোড বা রিকভারি কোড দিন।",
+    "Enter the code we emailed you, or a recovery code.": "ইমেলে পাঠানো কোড বা রিকভারি কোড দিন।",
+    "We've emailed you a new code.": "আমরা নতুন কোড ইমেল করেছি।"
 };

@@ -57,7 +57,8 @@ def save_details():
         if new_email:
             if g.user["two_email"]:  # the new address hasn't been shown to receive codes yet
                 security_pages.turn_off(g.user, "email")
-                flash("Email codes are off, because your email changed. Turn them on again under Security.")
+                if not security_pages.email_ready():
+                    flash("Email codes are off, because your email changed. Turn them on again under Security.")
             record(g.user["id"], "Changed the email address")
             mailer.send(app, g.user["email"], "Your Cashlume email was changed",
                         f"Hi {g.user['name']},\n\nYour Cashlume account now uses a different email address, changed on {moment(int(time.time()))}.\n\n"

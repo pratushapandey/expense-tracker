@@ -852,6 +852,8 @@ textarea { width: 100%; margin-top: 0.35rem; padding: 0.75rem 1rem; border: 1px 
 .two-ways .is-on { margin-left: 0.4rem; color: #1b7a4a; font-size: 0.88rem; }
 .two-ways p { color: var(--ink-soft); font-size: 0.95rem; }
 .two-ways details { margin-top: 0.4rem; }
+.two-ways .one-line { flex-wrap: wrap; align-items: flex-end; margin-top: 0.75rem; }
+.two-ways .one-line label { flex: 1 1 15rem; }
 
 /* ---- Smaller screens ---- */
 

@@ -10,7 +10,7 @@
         {% if user.frozen %}<p>You can look, but nothing can be added, changed or downloaded until you unfreeze it.</p>
         <form method="POST" action="{{ url_for('freeze') }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button">Unfreeze</button></form>
         {% else %}<p>Lost a phone, or seen something odd? This signs out every other device and blocks changes and downloads. It doesn't affect your bank or UPI app, so contact them as well.</p>
-        <form method="POST" action="{{ url_for('freeze') }}" data-confirm="Freeze your Cashlume account now?">{{ csrf_field() }}<button class="button button-danger">Freeze now</button></form>{% endif %}
+        <form method="POST" action="{{ url_for('freeze') }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button button-danger">Freeze now</button></form>{% endif %}
     </section>
 
     <section class="panel" id="passkeys">
@@ -32,13 +32,15 @@
         {% if ways %}<p>✓ On. After your password, we ask for one of the steps below. You have {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.</p>
         {% else %}<p>Add a second step, so a stolen password isn't enough.</p>{% endif %}
         <ul class="rows two-ways">
-            <li><div><h3>Email code{% if user.two_email %} <span class="is-on">✓ On</span>{% endif %}</h3><p>We email you six digits each time you sign in.</p>
-                {% if user.two_email %}{{ off('email') }}
-                {% elif email_pending %}
-                <form method="POST" action="{{ url_for('turn_on_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field"><span class="sr-only">Six-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></label><button class="button">Turn on</button></form>
-                <p class="ahead-hint">Nothing after a few minutes? Look in spam, or start again below.</p>{{ setup(url_for('start_email_codes'), 'Send a new code') }}
-                {% elif can_email %}{{ setup(url_for('start_email_codes'), 'Email me a code') }}
-                {% else %}<p class="ahead-hint">This site can't send email yet, so email codes aren't available.</p>{% endif %}
+            <li><div><h3>Email code{% if 'email' in ways %} <span class="is-on">✓ On</span>{% endif %}</h3><p>We email you six digits each time you sign in.</p>
+                {% if user.two_email and not email_always %}{{ off('email') }}
+                {% elif not user.two_email %}
+                {% if email_always %}<p class="ahead-hint">This is always on. Set it up once to get recovery codes, in case you can't open your email.</p>{% endif %}
+                <form method="POST" action="{{ url_for('start_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field">Your sign-in email<input type="email" value="{{ user.email }}" readonly></label><button class="button{{ ' button-light' if email_pending }}">{{ 'Send a new code' if email_pending else 'Send code' }}</button></form>
+                {% if email_pending %}
+                <form method="POST" action="{{ url_for('turn_on_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field">Code from the email<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required autofocus></label><button class="button">Check code</button></form>
+                <p class="ahead-hint">It works for 10 minutes. Look in spam if you can't see it.</p>
+                {% elif not can_email %}<p class="ahead-hint">This site can't send email yet, so email codes aren't available.</p>{% endif %}{% endif %}
                 {% if config.DEBUG and not config.SMTP_HOST %}<p class="ahead-hint" translate="no">Development only: SMTP isn't set up, so codes are printed in the terminal.</p>{% endif %}</div></li>
             <li><div><h3>Tap the number on your device{% if user.two_tap %} <span class="is-on">✓ On</span>{% endif %}</h3><p>The new device shows a number. Tap the same one on a device that's signed in with Cashlume open.</p>
                 {% if user.two_tap %}{{ off('tap') }}{% elif ways %}{{ setup(url_for('turn_on_tap'), 'Turn on') }}

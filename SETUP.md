@@ -14,6 +14,8 @@ Fill in the `SMTP_` settings from your email provider. With Gmail, use `smtp.gma
 
 To check it, run `flask --app app test-email you@example.com`.
 
+Once the settings are complete, everyone gets a code by email after their password, unless they use an authenticator app. If the mail server refuses the password in `.env`, the code is skipped for people who didn't set up email codes themselves.
+
 Until this is set, reset links are printed in the terminal.
 
 Reminders about bills, card payments and low balances use the same settings. The site checks every 30 minutes between 8 am and 9 pm Indian time while it's running, starting after its first visit. To send any that are due now, run `flask --app app send-reminders`.

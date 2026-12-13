@@ -1529,5 +1529,19 @@ window.PHRASES = {
     "Turned off tap the number": "नंबर दबाना बंद किया",
     "Approved a sign-in on {*}": "{} पर साइन इन मंज़ूर किया",
     "Blocked a sign-in on {*}": "{} पर साइन इन रोका",
-    "We always need one cookie to keep you signed in. Remembering your preferences is optional, and off until you agree. No ads, no tracking.": "साइन इन रखने के लिए एक कुकी हमेशा चाहिए। आपकी पसंद याद रखना वैकल्पिक है और आपकी सहमति तक बंद है। न विज्ञापन, न ट्रैकिंग।"
+    "We always need one cookie to keep you signed in. Remembering your preferences is optional, and off until you agree. No ads, no tracking.": "साइन इन रखने के लिए एक कुकी हमेशा चाहिए। आपकी पसंद याद रखना वैकल्पिक है और आपकी सहमति तक बंद है। न विज्ञापन, न ट्रैकिंग।",
+    "This is always on. Set it up once to get recovery codes, in case you can't open your email.": "यह हमेशा चालू है। रिकवरी कोड पाने के लिए एक बार सेट करें, ताकि ईमेल न खुले तब भी काम चले।",
+    "We couldn't send the email just now. Wait a minute, then ask for a new code.": "अभी ईमेल नहीं भेज सके। एक मिनट रुकें, फिर नया कोड माँगें।",
+    "Your sign-in email": "आपका साइन इन ईमेल",
+    "Send code": "कोड भेजें",
+    "Code from the email": "ईमेल में आया कोड",
+    "Check code": "कोड जाँचें",
+    "It works for 10 minutes. Look in spam if you can't see it.": "यह 10 मिनट चलेगा। न दिखे तो स्पैम देखें।",
+    "Confirm it's you": "पुष्टि करें कि यह आप हैं",
+    "One more step to unfreeze your account.": "खाता फिर चालू करने के लिए एक और चरण।",
+    "One more step to freeze your account.": "खाता फ़्रीज़ करने के लिए एक और चरण।",
+    "Enter the code from your authenticator app or your email, or a recovery code.": "ऑथेंटिकेटर ऐप या ईमेल का कोड, या कोई रिकवरी कोड डालें।",
+    "Enter the code from your authenticator app, or a recovery code.": "ऑथेंटिकेटर ऐप का कोड या रिकवरी कोड डालें।",
+    "Enter the code we emailed you, or a recovery code.": "ईमेल किया गया कोड या रिकवरी कोड डालें।",
+    "We've emailed you a new code.": "हमने नया कोड ईमेल किया है।"
 };

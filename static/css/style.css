@@ -528,3 +528,4 @@ select.form-input { text-overflow: ellipsis; }
 #tap-no, #tap-close { min-height: 46px; padding: 0 1.5rem; border: 2px solid var(--border); border-radius: 99px; background: none; color: var(--ink); font: 600 0.95rem var(--font-body); cursor: pointer; }
 #tap-result:not(:empty) { margin: 0.75rem 0 1rem; font-weight: 500; }
 .tap-ask button:focus-visible, .other-ways button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 2px; }
+.main-content section .flash { margin: 0.75rem 0; }
