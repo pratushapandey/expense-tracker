@@ -16,7 +16,6 @@
             <label class="field" id="confirm-email" hidden>{% if has_password %}Your password, to change the email<input type="password" name="confirm" autocomplete="current-password">{% else %}Type {{ user.email }} to confirm<input type="email" name="confirm" autocomplete="off">{% endif %}</label>
             <button class="button">Save details</button>
         </form>
-        {% if user.google_id %}<p class="ahead-hint">Google sign-in is connected.</p>{% endif %}
     </section>
     <section class="panel" id="alerts">
         <h2>Email alerts</h2>

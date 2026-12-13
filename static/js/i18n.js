@@ -85,4 +85,8 @@
     })).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: NAMES });
     walk(document.documentElement);
     window.translatePhrase = translate;
+
+    // Lists that are alphabetical in English are put in order again for this language.
+    document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-sorted]').forEach(list =>
+        list.append(...[...list.children].sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), locale)))));
 })();

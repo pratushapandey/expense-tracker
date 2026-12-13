@@ -1,5 +1,6 @@
 import csv
 import hashlib
+import json
 import io
 import os
 import re
@@ -69,9 +70,9 @@ FEATURES = {
 }
 LANGUAGES = {"en": "English", "hi": "हिन्दी", "bn": "বাংলা"}
 # Signed-in people without a mobile number can still reach these. Everything else asks for it first.
-NO_PHONE_NEEDED = {"static", "landing", "login", "register", "google_login", "logout", "account", "settings", "save_details", "set_language",
+NO_PHONE_NEEDED = {"static", "landing", "login", "register", "logout", "account", "settings", "save_details", "set_language",
                    "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze",
-                   "sign_out_device", "stop_reminders", "forgot_password", "reset_password"}
+                   "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password"}
 INDIA = timezone(timedelta(hours=5, minutes=30))
 ACCOUNT_KINDS = ("Bank account", "Credit card")
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
@@ -101,11 +102,11 @@ app.config.update(
     DATABASE=os.path.join(data_dir, "cashlume.db"),
     SECRET_KEY=load_secret_key(data_dir),
     SITE_URL=(os.environ.get("SITE_URL") or "http://127.0.0.1:5001").rstrip("/"),
-    GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID"),
     SMTP_HOST=os.environ.get("SMTP_HOST"),
     SMTP_PORT=int(os.environ.get("SMTP_PORT") or 587),
     SMTP_USER=os.environ.get("SMTP_USER"),
-    SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD"),
+    # Google shows app passwords with spaces in them, which aren't part of the password.
+    SMTP_PASSWORD="".join(os.environ.get("SMTP_PASSWORD", "").split()) if os.environ.get("SMTP_HOST") == "smtp.gmail.com" else os.environ.get("SMTP_PASSWORD"),
     MAIL_FROM=os.environ.get("MAIL_FROM") or "support@cashlum.com",
     COMPANY_ADDRESS=os.environ.get("COMPANY_ADDRESS") or "[Registered address]",
     COMPANY_CITY=os.environ.get("COMPANY_CITY") or "[City, State]",
@@ -200,7 +201,6 @@ def template_helpers():
     return {
         "user": g.get("user"),
         "year": date.today().year,
-        "google_nonce": google_nonce,
         "categories": categories(),
         "features": FEATURES,
         "languages": LANGUAGES,
@@ -245,6 +245,14 @@ def load_user():
             session["heading"] = request.full_path.rstrip("?")
         flash("Add your mobile number to start using Cashlume.", "error")
         return redirect(url_for("account"))
+
+
+@app.after_request
+def tell_script_where_next(response):
+    """save-password.js signs in with fetch, so it needs the next page's address instead of a redirect."""
+    if request.headers.get("X-Sign-In") and 300 <= response.status_code < 400:
+        response.status_code, response.data, response.mimetype = 200, json.dumps({"next": response.headers.pop("Location")}), "application/json"
+    return response
 
 
 DOWNLOADS = ("export_expenses", "export_income", "report_xlsx")
@@ -357,18 +365,11 @@ def sign_in(new_id):
 def finish_sign_in(row_id):
     """Sign in, or ask for a code first if two-step sign-in is on."""
     row = get_db().execute("SELECT * FROM users WHERE id = ?", (row_id,)).fetchone()
-    if row["totp"]:
-        session["second"] = {"id": row_id, "at": int(time.time()), "mark": fingerprint(row)}
+    if security_pages.ways(row):
+        security_pages.begin_second_step(row)
         return redirect(url_for("second_step", feature=wanted_feature()))
     sign_in_keeping_messages(row_id)
     return after_sign_in()
-
-
-def google_nonce():
-    """Ties a Google sign-in to this browser, so a stolen Google token can't be replayed."""
-    if "nonce" not in session:
-        session["nonce"] = secrets.token_urlsafe(24)
-    return session["nonce"]
 
 
 def allowed(key, limit, minutes):
@@ -423,11 +424,10 @@ def own_row(table, row_id):
 
 @app.after_request
 def protect(response):
-    """Tell browsers to run only our own scripts and Google's sign-in, and never to show us inside another site."""
-    google = "https://accounts.google.com/gsi/"
+    """Tell browsers to run only our own scripts, and never to show us inside another site."""
     response.headers["Content-Security-Policy"] = "; ".join([
-        "default-src 'self'", f"script-src 'self' {google}client", f"frame-src {google}", f"connect-src 'self' {google}",
-        f"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {google}style",
+        "default-src 'self'", "script-src 'self'", "frame-src 'none'", "connect-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:", "media-src 'self' blob:",
         "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -524,11 +524,6 @@ def login():
         if not (allowed(keys[0], 10, 15) and allowed(keys[1], 300, 15)):
             error = "Too many tries. Wait 15 minutes, or reset your password."
         elif row and check_password_hash(row["password_hash"], request.form.get("password", "")):
-            link = session.get("google_link")
-            if link and link["email"].lower() == row["email"].lower() and not row["google_id"]:
-                with get_db() as db:
-                    db.execute("UPDATE users SET google_id = ? WHERE id = ?", (link["id"], row["id"]))
-                flash("Google is connected. You can use it to sign in from now on.")
             return finish_sign_in(row["id"])
         else:
             count_attempt(*keys)
@@ -536,46 +531,8 @@ def login():
     return render_template("login.html", error=error, wanted=wanted_feature()), 400 if error else 200
 
 
-@app.route("/login/google", methods=["POST"])
-def google_login():
-    """Finish signing in with the token that Google's button or account prompt gave the browser."""
-    if not app.config["GOOGLE_CLIENT_ID"]:
-        abort(404)
-    nonce = session.pop("nonce", None)
-    account = read_google_token(request.form.get("credential", ""))
-    if not account or not nonce or account.get("nonce") != nonce or not account.get("email_verified"):
-        flash("Google sign-in didn't work. Please try again.", "error")
-        return redirect(url_for("login", feature=wanted_feature()))
-
-    db, email = get_db(), account["email"]
-    row = db.execute("SELECT id FROM users WHERE google_id = ?", (account["sub"],)).fetchone()
-    if row is None:
-        if db.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
-            # Anyone could have registered this address, so the password has to be proved before connecting the two.
-            session["google_link"] = {"id": account["sub"], "email": email}
-            flash(f"{email} already has a Cashlume password. Enter it once to connect Google.")
-            return redirect(url_for("login", feature=wanted_feature(), email=email))
-        with db:
-            row = {"id": db.execute(
-                "INSERT INTO users (name, email, password_hash, google_id) VALUES (?, ?, ?, ?)",
-                ((account.get("name") or email.split("@")[0])[:80], email, NO_PASSWORD + secrets.token_hex(16),
-                 account["sub"])).lastrowid}
-    return finish_sign_in(row["id"])
-
-
-# People who joined with Google have no password. This can never match one.
+# Marks an account that has no password. This can never match one.
 NO_PASSWORD = "none:"
-
-
-def read_google_token(credential):
-    """Return the details in a genuine, unexpired Google token made for this site, or None."""
-    from google.auth.exceptions import GoogleAuthError
-    from google.auth.transport import requests
-    from google.oauth2 import id_token
-    try:
-        return id_token.verify_oauth2_token(credential, requests.Request(), app.config["GOOGLE_CLIENT_ID"])
-    except (ValueError, GoogleAuthError):
-        return None
 
 
 def sign_in_keeping_messages(new_id):

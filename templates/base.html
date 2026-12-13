@@ -1,8 +1,8 @@
 {%- macro features_menu() %}
 <details class="nav-menu" id="features-menu">
     <summary>Features</summary>
-    <ul>
-        {% for slug, item in features.items() %}
+    <ul data-sorted>
+        {% for slug, item in features.items() | sort(attribute='1.name') %}
         <li><a href="{{ url_for(item.page) }}"{% if request.endpoint == item.page %} aria-current="page"{% endif %}><b>{{ item.name }}</b><span>{{ item.about }}</span></a></li>
         {% endfor %}
     </ul>
@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
 </head>
-<body{% if not user %} data-guest{% if config.GOOGLE_CLIENT_ID %} data-google="{{ config.GOOGLE_CLIENT_ID }}" data-nonce="{{ google_nonce() }}"{% endif %}{% endif %}>
+<body{% if not user %} data-guest{% endif %}>
 
     <nav class="navbar{% if user %} is-signed-in{% endif %}">
         <div class="nav-inner">
@@ -68,9 +68,11 @@
             </div>
             <nav aria-label="Features">
                 <h2>Features</h2>
-                {% for slug in ('safe-to-spend', 'can-i-afford-it', 'pay', 'bills', 'split', 'charts') %}
+                <div data-sorted>
+                {% for slug in ('bills', 'can-i-afford-it', 'pay', 'safe-to-spend', 'charts', 'split') %}
                 <a href="{{ url_for(features[slug].page) }}">{{ features[slug].name }}</a>
                 {% endfor %}
+                </div>
             </nav>
             <nav aria-label="Support">
                 <h2>Support</h2>
@@ -97,11 +99,10 @@
 
     <section class="cookie-card" id="cookie-card" role="dialog" aria-labelledby="cookie-title" tabindex="-1" hidden>
         <h2 id="cookie-title">Your cookie choice</h2>
-        <p>We always need one cookie to keep you signed in. The others are optional, and off until you agree. No ads, no tracking. <a href="{{ url_for('cookies') }}">Cookie policy</a></p>
+        <p>We always need one cookie to keep you signed in. Remembering your preferences is optional, and off until you agree. No ads, no tracking. <a href="{{ url_for('cookies') }}">Cookie policy</a></p>
         <form id="cookie-form" hidden>
             <label><span><b>Necessary</b>Keeps you signed in and protects your forms.</span><input type="checkbox" class="switch" checked disabled></label>
             <label><span><b>Preferences</b>Remembers your UPI ID so you don't retype it.</span><input type="checkbox" class="switch" name="preferences"></label>
-            <label><span><b>Google account suggestions</b>Lets Google offer to sign you in with one tap.</span><input type="checkbox" class="switch" name="google"></label>
             <button class="cookie-save">Save my choices</button>
         </form>
         <div>
@@ -111,15 +112,19 @@
         <button type="button" class="cookie-more" id="cookie-more" aria-expanded="false" aria-controls="cookie-form">Choose for myself</button>
     </section>
 
-    {% if not user and config.GOOGLE_CLIENT_ID %}
-    <form method="POST" action="{{ url_for('google_login', feature=wanted or none) }}" id="google-form" hidden>
-        {{ csrf_field() }}
-        <input type="hidden" name="credential">
-    </form>
-    {% endif %}
 
+    {% if user and user.two_tap %}
+    <dialog class="tap-ask" id="tap-ask" data-csrf="{{ csrf_token() }}" aria-labelledby="tap-title">
+        <h2 id="tap-title">Are you signing in?</h2>
+        <p><b id="tap-device"></b> is signing in to your account. If it's you, tap the number it shows.</p>
+        <div id="tap-choices"></div>
+        <button type="button" id="tap-no">No, it's not me</button>
+        <p id="tap-result" role="status"></p>
+        <button type="button" id="tap-close" hidden>Close</button>
+    </dialog>
+    <script src="{{ url_for('static', filename='js/tap-answer.js') }}"></script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    {% if not user and config.GOOGLE_CLIENT_ID %}<script src="{{ url_for('static', filename='js/google.js') }}"></script>{% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

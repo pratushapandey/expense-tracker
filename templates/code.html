@@ -1,14 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Enter your code — Cashlume{% endblock %}
 {% block content %}
+{% set say = {'email': 'Enter the code we emailed you.', 'app': 'Enter the code from your authenticator app.', 'recovery': 'Enter one of your recovery codes.', 'tap': 'Open Cashlume on a device where you\'re signed in, and tap this number.'} %}
+{% set names = {'email': 'Email me a code', 'app': 'Use my authenticator app', 'recovery': 'Use a recovery code', 'tap': 'Tap a number on my other device'} %}
 <section class="auth-section"><div class="auth-container">
-    <div class="auth-header"><h1 class="auth-title">One more step</h1><p class="auth-subtitle">Enter the code from your authenticator app, or one of your recovery codes.</p></div>
+    <div class="auth-header"><h1 class="auth-title">One more step</h1><p class="auth-subtitle">{{ say[way] }}</p></div>
     <div class="auth-card">
         {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
+        {% if way == 'tap' %}
+        {% set state = asked.state if asked else 'late' %}
+        <div id="tap-wait" data-state="{{ state }}">
+            {% if state in ('waiting', 'yes') %}<strong class="tap-number">{{ asked.number }}</strong><p class="tap-note" role="status">Waiting for your other device. This lasts 2 minutes.</p>
+            <form method="POST" action="{{ url_for('second_step', feature=wanted) }}" id="tap-form">{{ csrf_field() }}<input type="hidden" name="way" value="tap"><button type="submit" class="btn-submit">I've tapped it</button></form>
+            {% else %}<p class="tap-note" role="alert">{{ 'That sign-in was blocked on your other device.' if state == 'no' else 'That number has run out of time.' }}</p>
+            <form method="POST" action="{{ url_for('change_way', feature=wanted) }}">{{ csrf_field() }}<button class="btn-submit" name="way" value="tap">Try a new number</button></form>{% endif %}
+        </div>
+        {% else %}
+        {% if way == 'email' and sent %}<p class="tap-note">Sent to <b translate="no">{{ hidden_email }}</b>. It works for 10 minutes. Look in spam if you can't see it.</p>{% endif %}
         <form method="POST" action="{{ url_for('second_step', feature=wanted) }}">{{ csrf_field() }}
-            <div class="form-group"><label for="code">Code</label><input id="code" name="code" class="form-input" autocomplete="one-time-code" autocapitalize="none" maxlength="20" required autofocus></div>
+            <div class="form-group"><label for="code">Code</label><input id="code" name="code" class="form-input" autocomplete="one-time-code" autocapitalize="none"{% if way != 'recovery' %} inputmode="numeric"{% endif %} maxlength="20" required autofocus></div>
             <button type="submit" class="btn-submit">Sign in</button></form>
+        {% endif %}
+        <form method="POST" action="{{ url_for('change_way', feature=wanted) }}" class="other-ways">{{ csrf_field() }}<p>Try another way</p>
+            {% if way == 'email' %}<button name="way" value="email">Send a new code</button>{% endif %}
+            {% for other in others %}<button name="way" value="{{ other }}">{{ names[other] }}</button>{% endfor %}</form>
     </div>
     <p class="auth-switch"><a href="{{ url_for('login') }}">Start again</a></p>
 </div></section>
 {% endblock %}
+{% block scripts %}{% if way == 'tap' %}<script src="{{ url_for('static', filename='js/tap-wait.js') }}"></script>{% endif %}{% endblock %}

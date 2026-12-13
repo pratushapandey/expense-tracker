@@ -3,7 +3,7 @@
 Numbers refer to the 283-item feature list.
 
 ## Working now
-- **Accounts:** sign-up and sign-in (1), password reset (6, 10), log out and sign-out of other devices after a password change (part of 9), deletion and export (12, 274, 275). Google sign-in and reset emails work once their settings are added.
+- **Accounts:** sign-up and sign-in (1), password reset (6, 10), log out and sign-out of other devices after a password change (part of 9), deletion and export (12, 274, 275). Reset emails work once the email settings are added.
 - **Money in and out:** expenses (13), income (14, 246), cash (16), confirmed UPI payments (part of 17, 240), custom categories (20), notes and tags (24), repeat warning (26), search and filters (27, 28), weekly to yearly reports (29).
 - **Budgets:** monthly and category budgets (69, 72), over-limit warnings on screen (75), usage (76), daily allowance and safe to spend (77, 78, 160), affordability check (67, 167).
 - **Savings:** several goals, targets, dates, progress and monthly amounts (81–85), emergency fund calculator and progress (86, 87).

@@ -10,8 +10,9 @@
         </div>
         <div class="auth-card">
             {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
-            <form method="POST">
+            <form method="POST" data-save-password>
                 {{ csrf_field() }}
+                <input type="email" name="email" value="{{ email }}" autocomplete="username" readonly hidden>
                 <div class="form-group">
                     <label for="password">New password</label>
                     <input type="password" id="password" name="password" class="form-input" placeholder="Min. 8 characters" minlength="8" autocomplete="new-password" required autofocus>
@@ -22,3 +23,4 @@
     </div>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/save-password.js') }}"></script>{% endblock %}

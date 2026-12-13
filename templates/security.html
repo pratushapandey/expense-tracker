@@ -27,18 +27,31 @@
         <p><b>Save these recovery codes somewhere safe.</b> Each one works once if you lose your phone. They won't be shown again.</p>
         <ul class="codes">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ul>
         {% endif %}
-        {% if user.totp %}
-        <p>✓ On. After your password, we ask for a code from your authenticator app. You have {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.</p>
-        <details><summary class="text-link">Turn it off</summary><form method="POST" action="{{ url_for('turn_off_two_step') }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button button-light">Turn off</button></form></details>
-        {% elif link %}
-        <ol class="steps"><li>Open an authenticator app, such as Google Authenticator.</li><li>Scan this code, or type the key below it.</li><li>Enter the six digits it shows.</li></ol>
-        <canvas id="totp-qr" data-link="{{ link }}" role="img" aria-label="QR code for your authenticator app"></canvas>
-        <p class="totp-key">{{ user.totp_next | batch(4) | map('join') | join(' ') }}</p>
-        <form method="POST" action="{{ url_for('turn_on_two_step') }}" class="one-line">{{ csrf_field() }}<label class="field"><span class="sr-only">Six-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></label><button class="button">Turn on</button></form>
-        {% else %}
-        <p>Add a second step, so a stolen password isn't enough. You'll need an authenticator app on your phone.</p>
-        <form method="POST" action="{{ url_for('start_two_step') }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button">Set it up</button></form>
-        {% endif %}
+        {% macro off(way) %}<details><summary class="text-link">Turn it off</summary><form method="POST" action="{{ url_for('turn_off_two_step') }}">{{ csrf_field() }}<input type="hidden" name="way" value="{{ way }}">{{ confirm_field() }}<button class="button button-light">Turn off</button></form></details>{% endmacro %}
+        {% macro setup(url, label) %}<details><summary class="text-link">Set it up</summary><form method="POST" action="{{ url }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button">{{ label }}</button></form></details>{% endmacro %}
+        {% if ways %}<p>✓ On. After your password, we ask for one of the steps below. You have {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.</p>
+        {% else %}<p>Add a second step, so a stolen password isn't enough.</p>{% endif %}
+        <ul class="rows two-ways">
+            <li><div><h3>Email code{% if user.two_email %} <span class="is-on">✓ On</span>{% endif %}</h3><p>We email you six digits each time you sign in.</p>
+                {% if user.two_email %}{{ off('email') }}
+                {% elif email_pending %}
+                <form method="POST" action="{{ url_for('turn_on_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field"><span class="sr-only">Six-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></label><button class="button">Turn on</button></form>
+                <p class="ahead-hint">Nothing after a few minutes? Look in spam, or start again below.</p>{{ setup(url_for('start_email_codes'), 'Send a new code') }}
+                {% elif can_email %}{{ setup(url_for('start_email_codes'), 'Email me a code') }}
+                {% else %}<p class="ahead-hint">This site can't send email yet, so email codes aren't available.</p>{% endif %}
+                {% if config.DEBUG and not config.SMTP_HOST %}<p class="ahead-hint" translate="no">Development only: SMTP isn't set up, so codes are printed in the terminal.</p>{% endif %}</div></li>
+            <li><div><h3>Tap the number on your device{% if user.two_tap %} <span class="is-on">✓ On</span>{% endif %}</h3><p>The new device shows a number. Tap the same one on a device that's signed in with Cashlume open.</p>
+                {% if user.two_tap %}{{ off('tap') }}{% elif ways %}{{ setup(url_for('turn_on_tap'), 'Turn on') }}
+                {% else %}<p class="ahead-hint">Turn on email codes or an authenticator app first, for when no other device is signed in.</p>{% endif %}</div></li>
+            <li><div><h3>Authenticator app{% if user.totp %} <span class="is-on">✓ On</span>{% endif %}</h3><p>An app on your phone shows a new code every 30 seconds, even offline.</p>
+                {% if user.totp %}{{ off('app') }}
+                {% elif link %}
+                <ol class="steps"><li>Open an authenticator app, such as Google Authenticator.</li><li>Scan this code, or type the key below it.</li><li>Enter the six digits it shows.</li></ol>
+                <canvas id="totp-qr" data-link="{{ link }}" role="img" aria-label="QR code for your authenticator app"></canvas>
+                <p class="totp-key" translate="no">{{ user.totp_next | batch(4) | map('join') | join(' ') }}</p>
+                <form method="POST" action="{{ url_for('turn_on_two_step') }}" class="one-line">{{ csrf_field() }}<label class="field"><span class="sr-only">Six-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></label><button class="button">Turn on</button></form>
+                {% else %}{{ setup(url_for('start_two_step'), 'Show the code to scan') }}{% endif %}</div></li>
+        </ul>
     </section>
 
     <section class="panel" id="devices">

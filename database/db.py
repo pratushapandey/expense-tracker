@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
     totp TEXT,
     totp_next TEXT,
     totp_step INTEGER NOT NULL DEFAULT 0,
+    two_email INTEGER NOT NULL DEFAULT 0,
+    two_tap INTEGER NOT NULL DEFAULT 0,
     frozen INTEGER NOT NULL DEFAULT 0,
     remind_bills INTEGER NOT NULL DEFAULT 0,
     remind_low INTEGER,
@@ -135,6 +137,22 @@ CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     what TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS email_codes (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, purpose)
+);
+CREATE TABLE IF NOT EXISTS sign_in_requests (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    choices TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting',
     at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS recovery_codes (
@@ -279,7 +297,8 @@ def init_db():
             ("expenses", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
             ("income", "since_balance", "INTEGER NOT NULL DEFAULT 1"),
             ("users", "remind_bills", "INTEGER NOT NULL DEFAULT 0"), ("users", "remind_low", "INTEGER"),
-            ("users", "ai_ok", "INTEGER NOT NULL DEFAULT 0"), ("users", "phone", "TEXT"), ("users", "country", "TEXT"), ("users", "lang", "TEXT"),
+            ("users", "ai_ok", "INTEGER NOT NULL DEFAULT 0"), ("users", "phone", "TEXT"), ("users", "country", "TEXT"),
+            ("users", "two_email", "INTEGER NOT NULL DEFAULT 0"), ("users", "two_tap", "INTEGER NOT NULL DEFAULT 0"), ("users", "lang", "TEXT"),
             ("users", "alert_over", "INTEGER DEFAULT 50000"),
             ("expenses", "account_id", "INTEGER REFERENCES holdings(id) ON DELETE SET NULL"),
             ("expenses", "moves_account", "INTEGER NOT NULL DEFAULT 1"), ("expenses", "lat", "REAL"), ("expenses", "lng", "REAL"),

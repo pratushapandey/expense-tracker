@@ -19,6 +19,7 @@ from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyC
                                       UserVerificationRequirement)
 from werkzeug.security import check_password_hash
 
+import mailer
 from app import (NO_PASSWORD, after_sign_in, allowed, app, count_attempt, device_hash, fingerprint, login_required, record,
                  sign_in_keeping_messages, wanted_feature)
 from database.db import get_db
@@ -66,7 +67,9 @@ def security():
     return render_template(
         "security.html", has_password=not g.user["password_hash"].startswith(NO_PASSWORD), codes=session.pop("codes", None),
         link=f"otpauth://totp/Cashlume:{quote(g.user['email'])}?secret={g.user['totp_next']}&issuer=Cashlume" if g.user["totp_next"] else None,
-        codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
+        email_pending=db.execute("SELECT 1 FROM email_codes WHERE user_id = ? AND purpose = 'setup' AND at > ?",
+                                 (g.user["id"], int(time.time()) - CODE_MINUTES * 60)).fetchone() and not g.user["two_email"],
+        ways=ways(g.user), can_email=can_email(), codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
         passkeys=db.execute("SELECT * FROM passkeys WHERE user_id = ? ORDER BY added", mine).fetchall(),
         devices=[{**dict(row), "here": row["token_hash"] == device_hash(session["device"])}
                  for row in db.execute("SELECT * FROM devices WHERE user_id = ? ORDER BY seen DESC", mine)],
@@ -74,6 +77,79 @@ def security():
 
 
 # ---- Two-step sign-in ----
+# After the password, one of: an authenticator app code, an emailed code, or a number tapped on a signed-in device.
+# Tapping needs one of the other two as well, because there may be no other device to hand.
+
+CODE_MINUTES, TAP_SECONDS = 10, 120
+
+
+def ways(row):
+    """The second steps this person has turned on."""
+    return [way for way, on in (("app", row["totp"]), ("email", row["two_email"]), ("tap", row["two_tap"])) if on]
+
+
+def can_email():
+    """In development, emails are printed in the terminal instead."""
+    return bool(app.config["SMTP_HOST"] or app.debug or app.testing)
+
+
+def email_code_hash(owner, purpose, browser, code):
+    """Tied to the browser that asked, so a code passed to somebody else is no use to them."""
+    text = f"{owner}:{purpose}:{browser}:{''.join(code.split())}"
+    return hmac.new(app.config["SECRET_KEY"].encode(), text.encode(), "sha256").hexdigest()
+
+
+def send_email_code(row, purpose, browser):
+    key = f"email-code:{row['id']}"
+    if not allowed(key, 5, 15):
+        flash("We've sent several codes already. Wait 15 minutes, or use another way.", "error")
+        return False
+    count_attempt(key)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    with get_db() as db:
+        db.execute("INSERT OR REPLACE INTO email_codes VALUES (?, ?, ?, ?)",
+                   (row["id"], purpose, email_code_hash(row["id"], purpose, browser, code), int(time.time())))
+    mailer.send(app, row["email"], "Your Cashlume code",
+                f"Hi {row['name']},\n\nYour Cashlume code is {code}. It works once, for {CODE_MINUTES} minutes.\n\n"
+                "Never share it. Nobody from Cashlume will ask for it. If you weren't signing in, someone may know your password, "
+                f"so change it: {app.config['SITE_URL']}{url_for('forgot_password')}\n\nCashlume\n")
+    return True
+
+
+def use_email_code(owner, purpose, browser, code):
+    with get_db() as db:
+        return db.execute("DELETE FROM email_codes WHERE user_id = ? AND purpose = ? AND hash = ? AND at > ?",
+                          (owner, purpose, email_code_hash(owner, purpose, browser, code), int(time.time()) - CODE_MINUTES * 60)).rowcount
+
+
+def give_recovery_codes():
+    """Made with the first second step, and shown once on the next page."""
+    db = get_db()
+    if db.execute("SELECT 1 FROM recovery_codes WHERE user_id = ?", (g.user["id"],)).fetchone():
+        return False
+    codes = [f"{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}" for _ in range(8)]
+    with db:
+        db.executemany("INSERT INTO recovery_codes VALUES (?, ?)", [(g.user["id"], hash_code(code)) for code in codes])
+    session["codes"] = codes
+    return True
+
+
+def turned_on(what, message):
+    new = give_recovery_codes()
+    record(g.user["id"], f"Turned on {what}")
+    flash(f"{message} Save your recovery codes now." if new else message)
+
+
+def turn_off(user, way):
+    with get_db() as db:
+        if way == "app":
+            db.execute("UPDATE users SET totp = NULL, totp_next = NULL WHERE id = ?", (user["id"],))
+        else:
+            db.execute(f"UPDATE users SET {'two_email' if way == 'email' else 'two_tap'} = 0 WHERE id = ?", (user["id"],))
+        if not set(ways(db.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone())) & {"app", "email"}:
+            db.execute("UPDATE users SET two_tap = 0 WHERE id = ?", (user["id"],))
+            db.execute("DELETE FROM recovery_codes WHERE user_id = ?", (user["id"],))
+
 
 @app.route("/security/codes/start", methods=["POST"])
 @login_required
@@ -91,58 +167,212 @@ def turn_on_two_step():
     if not step:
         flash("That code isn't right. Check your phone's clock is set automatically, then try the newest code.", "error")
     else:
-        codes = [f"{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}" for _ in range(8)]
         with get_db() as db:
             db.execute("UPDATE users SET totp = totp_next, totp_next = NULL, totp_step = ? WHERE id = ?", (step, g.user["id"]))
-            db.execute("DELETE FROM recovery_codes WHERE user_id = ?", (g.user["id"],))
-            db.executemany("INSERT INTO recovery_codes VALUES (?, ?)", [(g.user["id"], hash_code(code)) for code in codes])
-        record(g.user["id"], "Turned on two-step sign-in")
-        session["codes"] = codes  # shown once, on the next page
-        flash("Two-step sign-in is on. Save your recovery codes now.")
+        turned_on("authenticator app codes", "Authenticator app codes are on.")
+    return redirect(url_for("security", _anchor="two-step"))
+
+
+@app.route("/security/email/start", methods=["POST"])
+@login_required
+def start_email_codes():
+    if not can_email():
+        flash("This site can't send email yet, so email codes aren't available.", "error")
+    elif not g.user["two_email"] and confirmed() and send_email_code(g.user, "setup", session["device"]):
+        flash("We've emailed you a code. Enter it below.")
+    return redirect(url_for("security", _anchor="two-step"))
+
+
+@app.route("/security/email/on", methods=["POST"])
+@login_required
+def turn_on_email_codes():
+    key = f"code:{g.user['id']}"
+    if not allowed(key, 10, 15):
+        flash("Too many tries. Wait 15 minutes.", "error")
+    elif use_email_code(g.user["id"], "setup", session["device"], request.form.get("code", "")):
+        with get_db() as db:
+            db.execute("UPDATE users SET two_email = 1 WHERE id = ?", (g.user["id"],))
+        turned_on("email codes", "Email codes are on.")
+    else:
+        count_attempt(key)
+        flash("That code isn't right, or has expired.", "error")
+    return redirect(url_for("security", _anchor="two-step"))
+
+
+@app.route("/security/tap/on", methods=["POST"])
+@login_required
+def turn_on_tap():
+    if not ways(g.user):
+        flash("Turn on email codes or an authenticator app first, for when no other device is signed in.", "error")
+    elif not g.user["two_tap"] and confirmed():
+        with get_db() as db:
+            db.execute("UPDATE users SET two_tap = 1 WHERE id = ?", (g.user["id"],))
+        turned_on("tap the number", "Tap the number is on.")
     return redirect(url_for("security", _anchor="two-step"))
 
 
 @app.route("/security/codes/off", methods=["POST"])
 @login_required
 def turn_off_two_step():
-    if confirmed():
-        with get_db() as db:
-            db.execute("UPDATE users SET totp = NULL, totp_next = NULL WHERE id = ?", (g.user["id"],))
-            db.execute("DELETE FROM recovery_codes WHERE user_id = ?", (g.user["id"],))
-        record(g.user["id"], "Turned off two-step sign-in")
-        flash("Two-step sign-in is off.")
+    way = request.form.get("way", "app")
+    if way in ways(g.user) and confirmed():
+        turn_off(g.user, way)
+        record(g.user["id"], "Turned off " + {"app": "authenticator app codes", "email": "email codes", "tap": "tap the number"}[way])
+        left = ways(get_db().execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone())
+        flash("That step is off. Your other steps still work." if left else "Two-step sign-in is off.")
     return redirect(url_for("security", _anchor="two-step"))
+
+
+def other_device(row, minutes):
+    return get_db().execute("SELECT 1 FROM devices WHERE user_id = ? AND seen > ?", (row["id"], int(time.time()) - minutes * 60)).fetchone()
+
+
+def ways_now(row):
+    """Tapping only helps when a device is signed in and allowed to answer."""
+    return [way for way in ways(row) if way != "tap" or (other_device(row, 30 * 24 * 60) and not row["frozen"])]
+
+
+def begin_second_step(row):
+    """Start with the easiest step: a tap if another device is in use now, then the app, then email."""
+    waiting = {"id": row["id"], "at": int(time.time()), "mark": fingerprint(row), "key": secrets.token_urlsafe(12)}
+    can = ways_now(row)
+    start_way(row, waiting, "tap" if "tap" in can and other_device(row, 15) else "app" if "app" in can else "email")
+
+
+def start_way(row, waiting, way):
+    if way == "email":
+        waiting["sent"] = send_email_code(row, "sign-in", waiting["key"]) or waiting.get("sent", False)
+    if way == "tap":
+        key = f"tap:{row['id']}"
+        if not allowed(key, 5, 15):
+            flash("We've asked your other devices several times already. Use another way.", "error")
+            way = next(other for other in ways(row) if other != "tap")
+            return start_way(row, waiting, way)
+        count_attempt(key)
+        choices = secrets.SystemRandom().sample(range(10, 100), 3)
+        waiting["tap"] = secrets.token_urlsafe(24)
+        with get_db() as db:
+            db.execute("DELETE FROM sign_in_requests WHERE user_id = ? OR at < ?", (row["id"], int(time.time()) - 3600))
+            db.execute("INSERT INTO sign_in_requests (id, user_id, device, number, choices, at) VALUES (?, ?, ?, ?, ?, ?)",
+                       (waiting["tap"], row["id"], device_name(), secrets.choice(choices), json.dumps(sorted(choices)), int(time.time())))
+    waiting["way"] = way
+    session["second"] = waiting
+
+
+def waiting_person():
+    """(the sign-in waiting for its second step in this browser, the person), or (None, None)."""
+    waiting = session.get("second")
+    row = waiting and get_db().execute("SELECT * FROM users WHERE id = ?", (waiting["id"],)).fetchone()
+    if not row or "way" not in waiting or time.time() - waiting["at"] > 900 or fingerprint(row) != waiting["mark"] or not ways(row):
+        session.pop("second", None)
+        return None, None
+    return waiting, row
+
+
+def tap_request(waiting):
+    """This browser's request to the other devices, with its state: waiting, yes, no or late."""
+    row = waiting.get("tap") and get_db().execute("SELECT * FROM sign_in_requests WHERE id = ? AND user_id = ?", (waiting["tap"], waiting["id"])).fetchone()
+    if not row:
+        return None
+    late = row["state"] != "no" and time.time() - row["at"] > TAP_SECONDS + 30 * (row["state"] == "yes")
+    return {**dict(row), "state": "late" if late else row["state"]}
 
 
 @app.route("/login/code", methods=["GET", "POST"])
 def second_step():
-    """The second step, after a correct password, Google sign-in or password reset."""
-    waiting = session.get("second")
-    row = waiting and get_db().execute("SELECT * FROM users WHERE id = ?", (waiting["id"],)).fetchone()
-    if not row or time.time() - waiting["at"] > 600 or fingerprint(row) != waiting["mark"] or not row["totp"]:
-        session.pop("second", None)
+    """The second step, after a correct password or password reset."""
+    waiting, row = waiting_person()
+    if not waiting:
         return redirect(url_for("login", feature=wanted_feature()))
     error = None
-    if request.method == "POST":
+    if request.method == "POST" and request.form.get("way") == "tap":
+        asked = tap_request(waiting)
+        if asked and asked["state"] == "yes":
+            with get_db() as db:
+                right = db.execute("DELETE FROM sign_in_requests WHERE id = ? AND state = 'yes'", (asked["id"],)).rowcount
+            if right:
+                return finish_second_step(row)
+        error = "Nobody has tapped the right number yet."
+    elif request.method == "POST":
         key, code = f"code:{row['id']}", request.form.get("code", "")
         if not allowed(key, 10, 15):
             error = "Too many tries. Wait 15 minutes."
         else:
+            step = row["totp"] and matching_step(row["totp"], code, row["totp_step"])
+            recovery = False
             with get_db() as db:
-                step = matching_step(row["totp"], code, row["totp_step"])
                 if step:
                     right = db.execute("UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?", (step, row["id"], step)).rowcount
                 else:
-                    right = db.execute("DELETE FROM recovery_codes WHERE user_id = ? AND hash = ?", (row["id"], hash_code(code))).rowcount
+                    right = row["two_email"] and use_email_code(row["id"], "sign-in", waiting["key"], code)
+                    if not right:
+                        right = recovery = db.execute("DELETE FROM recovery_codes WHERE user_id = ? AND hash = ?", (row["id"], hash_code(code))).rowcount
             if right:
-                session.pop("second")
-                if not step:
+                if recovery:
                     record(row["id"], "Used a recovery code")
-                sign_in_keeping_messages(row["id"])
-                return after_sign_in()
+                return finish_second_step(row)
             count_attempt(key)
             error = "That code isn't right, or was already used."
-    return render_template("code.html", error=error, wanted=wanted_feature()), 400 if error else 200
+    asked = tap_request(waiting) if waiting["way"] == "tap" else None
+    name, _, place = row["email"].partition("@")
+    return render_template("code.html", error=error, wanted=wanted_feature(), way=waiting["way"], asked=asked, sent=waiting.get("sent"),
+                           others=[way for way in ways_now(row) + ["recovery"] if way != waiting["way"]],
+                           hidden_email=f"{name[0]}•••@{place}"), 400 if error else 200
+
+
+def finish_second_step(row):
+    session.pop("second", None)
+    with get_db() as db:
+        db.execute("DELETE FROM email_codes WHERE user_id = ? AND purpose = 'sign-in'", (row["id"],))
+        db.execute("DELETE FROM sign_in_requests WHERE user_id = ?", (row["id"],))
+    sign_in_keeping_messages(row["id"])
+    return after_sign_in()
+
+
+@app.route("/login/code/way", methods=["POST"])
+def change_way():
+    """Try another way, or send the code or the question again."""
+    waiting, row = waiting_person()
+    way = request.form.get("way")
+    if waiting and way in ways_now(row) + ["recovery"]:
+        start_way(row, waiting, way)
+    return redirect(url_for("second_step", feature=wanted_feature()))
+
+
+@app.route("/login/code/tapped")
+def tap_state():
+    """Polled by the browser that is signing in."""
+    waiting, _ = waiting_person()
+    asked = waiting and tap_request(waiting)
+    return jsonify(state=asked["state"] if asked else "late")
+
+
+@app.route("/sign-in/waiting")
+@login_required
+def waiting_sign_in():
+    """Polled by signed-in devices. The right number is never sent here."""
+    row = get_db().execute("SELECT * FROM sign_in_requests WHERE user_id = ? AND state = 'waiting' AND at > ?",
+                           (g.user["id"], int(time.time()) - TAP_SECONDS)).fetchone()
+    return jsonify({"id": row["id"], "device": row["device"], "choices": json.loads(row["choices"])} if row else {})
+
+
+@app.route("/sign-in/answer", methods=["POST"])
+@login_required
+def answer_sign_in():
+    db, number = get_db(), request.form.get("number", type=int)
+    row = db.execute("SELECT * FROM sign_in_requests WHERE id = ? AND user_id = ? AND state = 'waiting' AND at > ?",
+                     (request.form.get("id", ""), g.user["id"], int(time.time()) - TAP_SECONDS)).fetchone()
+    if not row:
+        return jsonify(message="That sign-in has already ended.")
+    right = number == row["number"]
+    with db:  # one answer only, so nobody can try all three numbers
+        changed = db.execute("UPDATE sign_in_requests SET state = ? WHERE id = ? AND state = 'waiting'", ("yes" if right else "no", row["id"])).rowcount
+    if not changed:
+        return jsonify(message="That sign-in has already ended.")
+    record(g.user["id"], f"{'Approved' if right else 'Blocked'} a sign-in on {row['device']}")
+    return jsonify(message="Approved. You can go back to your other device." if right
+                   else "That wasn't the number, so we blocked the sign-in. Try again from the other device." if number
+                   else "Blocked. Whoever tried knows your password, so change it now.")
 
 
 # ---- Passkeys: fingerprint, face or device PIN ----

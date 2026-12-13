@@ -83,19 +83,12 @@ const allowsCookies = kind => Boolean(cookieChoice()?.[kind]);
         if (!status) return;
         const now = cookieChoice();
         status.textContent = !now ? "You haven't chosen yet, so only the necessary cookie is used."
-            : now.preferences && now.google ? 'You accepted all cookies.'
-            : now.preferences ? 'You allowed necessary and preference cookies.'
-            : now.google ? 'You allowed necessary cookies and Google suggestions.' : 'You allowed only the necessary cookie.';
+            : now.preferences ? 'You accepted all cookies.' : 'You allowed only the necessary cookie.';
     };
 
-    function choose(preferences, google) {
-        const before = allowsCookies('google');
-        try { localStorage.setItem(COOKIE_KEY, JSON.stringify({ version: COOKIE_VERSION, at: Date.now(), preferences, google })); } catch { /* ask again next time */ }
+    function choose(preferences) {
+        try { localStorage.setItem(COOKIE_KEY, JSON.stringify({ version: COOKIE_VERSION, at: Date.now(), preferences })); } catch { /* ask again next time */ }
         if (!preferences) try { localStorage.removeItem('cashlume.upi-id'); } catch { /* nothing was saved */ }
-        if (!google) {
-            document.cookie = 'g_state=; Max-Age=0; path=/';
-            window.google?.accounts?.id?.cancel();
-        } else if (!before && typeof startGoogle === 'function') startGoogle();
         card.hidden = true;
         opener?.focus();
         show();
@@ -103,17 +96,16 @@ const allowsCookies = kind => Boolean(cookieChoice()?.[kind]);
 
     card.addEventListener('click', event => {
         const { cookies } = event.target.dataset;
-        if (cookies) choose(cookies === 'all', cookies === 'all');
+        if (cookies) choose(cookies === 'all');
     });
     more.addEventListener('click', () => { expand(true); form.elements.preferences.focus(); });
     form.addEventListener('submit', event => {
         event.preventDefault();
-        choose(form.elements.preferences.checked, form.elements.google.checked);
+        choose(form.elements.preferences.checked);
     });
     document.querySelectorAll('[data-cookie-settings]').forEach(button => button.addEventListener('click', () => {
         opener = button;
         form.elements.preferences.checked = allowsCookies('preferences');
-        form.elements.google.checked = allowsCookies('google');
         expand(true);
         card.hidden = false;
         card.focus();

@@ -18,23 +18,18 @@
             <div class="auth-error">{{ error }}</div>
             {% endif %}
 
-            {% if config.GOOGLE_CLIENT_ID %}
-            <div class="google-slot" id="google-button"></div>
-            <p class="or"><span>or use your email</span></p>
-            {% endif %}
-
-            <form method="POST" action="{{ url_for('register', feature=wanted) }}">
+            <form method="POST" action="{{ url_for('register', feature=wanted) }}" data-save-password>
                 {{ csrf_field() }}
                 <div class="form-group">
                     <label for="name">Full name</label>
-                    <input type="text" id="name" name="name" value="{{ request.form.get('name', '') }}"
-                           class="form-input" placeholder="Nitish Kumar"
+                    <input type="text" id="name" name="name" autocomplete="name" value="{{ request.form.get('name', '') }}"
+                           class="form-input" placeholder="Asha Kumari"
                            required autofocus>
                 </div>
                 <div class="form-group">
                     <label for="email">Email address</label>
-                    <input type="email" id="email" name="email" value="{{ request.form.get('email', '') }}"
-                           class="form-input" placeholder="nitish@example.com"
+                    <input type="email" id="email" autocomplete="username" name="email" value="{{ request.form.get('email', '') }}"
+                           class="form-input" placeholder="asha@example.com"
                            required>
                 </div>
                 {{ ui.mobile(countries, request.form.get('country', 'IN'), request.form.get('phone', ''), 'form-group', 'form-input') }}
@@ -58,4 +53,4 @@
 </section>
 
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/country.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/save-password.js') }}"></script><script src="{{ url_for('static', filename='js/country.js') }}"></script>{% endblock %}

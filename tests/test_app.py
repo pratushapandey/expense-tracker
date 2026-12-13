@@ -35,7 +35,7 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def client(tmp_path):
-    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), GOOGLE_CLIENT_ID=None, SMTP_HOST=None,
+    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), SMTP_HOST=None,
                       TRUSTED_HOSTS=None, SESSION_COOKIE_SECURE=False)
     with app.app_context():
         init_db()
@@ -373,60 +373,13 @@ def test_password_guessing_is_limited(client):
     assert b"Too many tries" in post(client, "/login", email="asha@example.com", password="long-password").data
 
 
-# ---- Google ----
-
-@pytest.fixture
-def google(client, monkeypatch):
-    """Stand in for Google: the test decides what its signed token says."""
-    app.config["GOOGLE_CLIENT_ID"] = "test-client"
-
-    def sign_in(**changes):
-        client.get("/login")
-        with client.session_transaction() as session:
-            token = {"sub": "g1", "email": "asha@example.com", "email_verified": True, "name": "Asha", "nonce": session["nonce"]}
-        token.update(changes)
-        monkeypatch.setattr(site, "read_google_token", lambda credential: token)
-        return post_only(client, "/login/google?feature=bills", credential="x")
-    return sign_in
-
-
-def test_google_creates_an_account_once(client, google):
-    assert google().location == "/bills"
-    post(client, "/logout")
-    assert google(email="changed@example.com").location == "/bills"
-    assert len(rows("SELECT * FROM users")) == 1
-    post(client, "/logout")
-    assert b"match" in post(client, "/login", email="asha@example.com", password="none:").data
-
-
-def test_google_needs_the_password_before_joining_an_existing_account(client, google):
+def test_account_without_a_password_can_be_deleted(client):
     join(client)
-    post(client, "/logout")
-    assert google().location.startswith("/login?")
-    assert rows("SELECT google_id FROM users") == [{"google_id": None}]
-    post(client, "/login", email="asha@example.com", password="long-password")
-    assert rows("SELECT google_id FROM users") == [{"google_id": "g1"}]
-    post(client, "/logout")
-    assert google().location == "/bills"
-
-
-@pytest.mark.parametrize("changes", [{"nonce": "stolen"}, {"email_verified": False}])
-def test_bad_google_sign_ins_are_refused(client, google, changes):
-    assert google(**changes).location == "/login?feature=bills"
-    assert rows("SELECT * FROM users") == []
-
-
-def test_fake_google_token_is_refused(client):
-    app.config["GOOGLE_CLIENT_ID"] = "test-client"
-    assert site.read_google_token("not.a.token") is None
-    assert b'id="google-button"' in client.get("/login").data
-    app.config["GOOGLE_CLIENT_ID"] = None
-    assert b'id="google-button"' not in client.get("/login").data
-    assert post_only(client, "/login/google", credential="x").status_code == 404
-
-
-def test_google_account_can_be_deleted_without_a_password(client, google):
-    google()
+    with app.app_context(), get_db() as db:
+        db.execute("UPDATE users SET password_hash = ?", (site.NO_PASSWORD + "x",))
+        mark = site.fingerprint(db.execute("SELECT * FROM users").fetchone())
+    with client.session_transaction() as session:
+        session["password"] = mark
     post(client, "/account/delete", email="wrong@example.com")
     assert len(rows("SELECT * FROM users")) == 1
     post(client, "/account/delete", email="asha@example.com")
@@ -1275,7 +1228,7 @@ def test_receipt_fills_the_form_but_logs_nothing(client, claude):
 def test_mobile_number_is_needed_before_any_feature(client):
     assert b"matches the country" in post(client, "/register", name="A", email="a@example.com", password="long-password").data and not rows("SELECT * FROM users")
     join(client)
-    with app.app_context():  # as after signing up with Google, or before this rule existed
+    with app.app_context():  # as before this rule existed
         get_db().execute("UPDATE users SET phone = NULL")
         get_db().commit()
     for item in FEATURES.values():
@@ -1460,3 +1413,149 @@ def test_cookie_choices_are_offered_everywhere(client):
     for url in ("/", "/cookies", "/pay"):
         page = client.get(url).data.decode()
         assert 'data-cookies="all">Accept all' in page and 'data-cookies="none">Only necessary' in page and "data-cookie-settings" in page
+
+
+def test_features_are_listed_alphabetically(client):
+    menu = client.get("/").data.decode().split('id="features-menu"')[1].split("</ul>")[0]
+    names = [name.lower() for name in re.findall(r"<b>(.*?)</b>", menu)]
+    assert len(names) == len(FEATURES) and names == sorted(names)
+
+
+def test_test_email_command(client, outbox):
+    run = app.test_cli_runner().invoke
+    assert "isn't set up" in run(args=["test-email", "a@example.com"]).output
+
+
+# ---- Email codes and tap the number ----
+
+def emailed_code(outbox):
+    return next(re.search(r"code is (\d{6})", body)[1] for _, body in reversed(outbox) if "code is" in body)
+
+
+def turn_on_email(client, outbox):
+    post(client, "/security/email/start", confirm="long-password")
+    return post(client, "/security/email/on", code=emailed_code(outbox)).data
+
+
+def password_step(client):
+    return post(client, "/login", email="asha@example.com", password="long-password").data
+
+
+def test_email_codes(client, outbox):
+    join(client)
+    assert b"nothing changed" in post(client, "/security/email/start", confirm="wrong").data and not outbox
+    assert b"recovery codes now" in turn_on_email(client, outbox)
+    old = emailed_code(outbox)
+    post(client, "/logout")
+    page = password_step(client)
+    assert b"One more step" in page and b"asha@example.com" not in page
+    code = emailed_code(outbox)
+    assert all(code not in str(row) for row in rows("SELECT * FROM email_codes"))
+    assert b"data-guest" in client.get("/dashboard").data
+    wrong = "000000" if code != "000000" else "111111"
+    assert b"right" in post(client, "/login/code", code=wrong).data
+    if old != code:
+        assert b"right" in post(client, "/login/code", code=old).data
+    thief = app.test_client()  # knows the password and is told the code for someone else's browser
+    password_step(thief)
+    assert b"right" in post(thief, "/login/code", code=code).data
+    post(client, "/login/code/way", way="email")
+    newest = emailed_code(outbox)
+    post(client, "/login/code", code=newest)
+    assert b"data-guest" not in client.get("/dashboard").data
+    assert rows("SELECT * FROM email_codes") == []
+
+
+def test_email_codes_expire_and_are_limited(client, outbox):
+    join(client)
+    turn_on_email(client, outbox)
+    post(client, "/logout")
+    password_step(client)
+    with app.app_context(), get_db() as db:
+        db.execute("UPDATE email_codes SET at = at - 601")
+    assert b"right" in post(client, "/login/code", code=emailed_code(outbox)).data
+    for _ in range(8):
+        post(client, "/login/code/way", way="email")
+    assert sum("code is" in body for _, body in outbox) == 5
+
+
+def test_changing_email_turns_email_codes_off(client, outbox):
+    join(client)
+    turn_on_email(client, outbox)
+    new = dict(name="Asha", country="IN", phone="9876543210", email="new@example.com", confirm="long-password")
+    assert b"Email codes are off" in post(client, "/settings/details", **new).data
+    assert rows("SELECT two_email FROM users") == [{"two_email": 0}] and rows("SELECT * FROM recovery_codes") == []
+
+
+def tap_sign_in(client, outbox):
+    """One signed-in browser with tapping on, and a new one waiting for a tap."""
+    join(client)
+    assert b"Turn on email codes or" in post(client, "/security/tap/on", confirm="long-password").data
+    turn_on_email(client, outbox)
+    post(client, "/security/tap/on", confirm="long-password")
+    laptop = app.test_client()
+    page = password_step(laptop).decode()
+    return laptop, int(re.search(r'tap-number">(\d\d)<', page)[1])
+
+
+def test_tapping_the_right_number_signs_in(client, outbox):
+    laptop, number = tap_sign_in(client, outbox)
+    asked = client.get("/sign-in/waiting").get_json()
+    assert set(asked) == {"id", "device", "choices"} and number in asked["choices"] and len(set(asked["choices"])) == 3
+    assert b"Nobody has tapped" in post(laptop, "/login/code", way="tap").data
+    assert laptop.get("/login/code/tapped").get_json() == {"state": "waiting"}
+    post(laptop, "/sign-in/answer", id=asked["id"], number=number)  # the new browser can't approve itself
+    assert laptop.get("/login/code/tapped").get_json() == {"state": "waiting"}
+    assert b"Approved" in post(client, "/sign-in/answer", id=asked["id"], number=number).data
+    assert app.test_client().get("/login/code/tapped").get_json() == {"state": "late"}
+    post(laptop, "/login/code", way="tap")
+    assert b"data-guest" not in laptop.get("/dashboard").data
+    assert client.get("/sign-in/waiting").get_json() == {}
+
+
+@pytest.mark.parametrize("wrong", (True, False))
+def test_a_wrong_tap_or_no_blocks_the_sign_in(client, outbox, wrong):
+    laptop, number = tap_sign_in(client, outbox)
+    asked = client.get("/sign-in/waiting").get_json()
+    other = next(choice for choice in asked["choices"] if choice != number)
+    assert b"locked" in post(client, "/sign-in/answer", id=asked["id"], number=other if wrong else "").data
+    assert b"ended" in post(client, "/sign-in/answer", id=asked["id"], number=number).data
+    post(laptop, "/login/code", way="tap")
+    assert b"data-guest" in laptop.get("/dashboard").data
+    assert b"blocked on your other device" in laptop.get("/login/code").data
+
+
+def test_taps_run_out_and_strangers_cannot_answer(client, outbox):
+    laptop, number = tap_sign_in(client, outbox)
+    asked = client.get("/sign-in/waiting").get_json()
+    stranger = app.test_client()
+    join(stranger, email="ravi@example.com")
+    assert stranger.get("/sign-in/waiting").get_json() == {}
+    assert b"ended" in post(stranger, "/sign-in/answer", id=asked["id"], number=number).data
+    with app.app_context(), get_db() as db:
+        db.execute("UPDATE sign_in_requests SET at = at - 121")
+    assert b"ended" in post(client, "/sign-in/answer", id=asked["id"], number=number).data
+    assert laptop.get("/login/code/tapped").get_json() == {"state": "late"}
+    post(laptop, "/login/code/way", way="email")
+    post(laptop, "/login/code", code=emailed_code(outbox))
+    assert b"data-guest" not in laptop.get("/dashboard").data
+
+
+def test_turning_off_the_last_code_turns_tapping_off(client, outbox):
+    tap_sign_in(client, outbox)
+    post(client, "/security/codes/off", way="email", confirm="long-password")
+    assert rows("SELECT two_email, two_tap FROM users") == [{"two_email": 0, "two_tap": 0}]
+
+
+def test_password_saving_script_gets_the_next_page(client):
+    join(client)
+    post(client, "/logout")
+    client.get("/login")
+    with client.session_transaction() as session:
+        token = session["csrf"]
+    def sign_in(password):
+        return client.post("/login?feature=bills", data={"csrf_token": token, "email": "asha@example.com", "password": password}, headers={"X-Sign-In": "1"})
+    assert sign_in("wrong").status_code == 400
+    reply = sign_in("long-password")
+    assert reply.get_json() == {"next": "/bills"} and "Location" not in reply.headers and "Content-Security-Policy" in reply.headers
+    assert b"data-guest" not in client.get("/dashboard").data
