@@ -1,0 +1,17 @@
+{% extends "feature.html" %}
+{% block title %}Tutorials — Cashlume{% endblock %}
+{% macro card(slug) %}
+<li><a href="{{ url_for('tutorial', slug=slug) }}">
+    {% if times.get(slug) %}<img src="{{ url_for('static', filename='video/tutorials/' ~ slug ~ '.jpg') }}" alt="" width="640" height="360" loading="lazy">{% endif %}
+    <b>{{ names[slug].name }}</b><span>{{ names[slug].about }}</span>
+</a></li>
+{% endmacro %}
+{% block content %}
+<div class="page tutorials">
+    <header class="page-head"><h1>Tutorials</h1><p>{% if times %}A short video and simple steps for every feature. The videos use sample data.{% else %}Simple steps for every feature.{% endif %}</p></header>
+    {% if ai %}
+    <section aria-labelledby="ai-tutorials"><h2 id="ai-tutorials">Cashlume AI</h2><ul class="tutorial-grid is-ai">{% for slug in ai %}{{ card(slug) }}{% endfor %}</ul></section>
+    {% endif %}
+    <section aria-labelledby="all-tutorials"><h2 id="all-tutorials">Features</h2><ul class="tutorial-grid" data-sorted>{% for slug in rest %}{{ card(slug) }}{% endfor %}</ul></section>
+</div>
+{% endblock %}

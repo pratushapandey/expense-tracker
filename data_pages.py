@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from flask import Response, flash, g, redirect, render_template, request, url_for
 
 import forecast as ahead
+import smart
 import statements
 import xlsx
 from app import (INCOME_SOURCES, app, categories, chosen_account, expenses_between, login_required, parse_date, sample_expenses, short_date)
@@ -15,14 +16,6 @@ from database.db import get_db
 # Tags that the report adds up separately.
 TAX_TAGS = {"80c": "80C investments", "80d": "80D health insurance", "hra": "Rent for HRA", "donation": "Donations",
             "business": "Business costs", "gst": "Bills with GST"}
-GUESSES = {
-    "Food": "swiggy zomato restaurant cafe food dominos pizza bakery blinkit zepto instamart bigbasket grocer grocery kirana supermarket dmart tea coffee hotel",
-    "Shopping": "amazon flipkart myntra ajio meesho nykaa store mart fashion decathlon croma",
-    "Travel": "uber ola rapido irctc railway metro petrol fuel indigo makemytrip redbus fastag toll hpcl bpcl iocl airlines parking",
-    "Bills": "airtel jio vodafone electricity bescom recharge broadband gas water insurance lic rent emi netflix spotify hotstar dth act",
-    "Health": "pharmacy apollo hospital clinic medical medplus pharmeasy gym diagnostics doctor dental",
-}
-
 
 # ---- Reports ----
 
@@ -102,13 +95,6 @@ def report_xlsx():
 
 # ---- Statement import ----
 
-def guess_category(name, known):
-    if ahead.key_for(name) in known:
-        return known[ahead.key_for(name)]
-    words = set(re.findall(r"[a-z]+", name.lower()))
-    return next((category for category, hints in GUESSES.items() if words & set(hints.split())), "Other")
-
-
 @app.route("/import", methods=["GET", "POST"])
 def statement():
     if request.method == "GET" or not g.user:
@@ -120,20 +106,26 @@ def statement():
     except statements.Unreadable as problem:
         flash(str(problem), "error")
         return redirect(url_for("statement"))
+    rows, more = review(rows)
+    return render_template("import.html", rows=rows, more=more, sources=INCOME_SOURCES)
+
+
+def review(rows):
+    """Guess each payment's category and mark likely repeats. Returns (rows, how many were left out)."""
     mine = [dict(row) for row in expenses_between(date.min, date.today())]
-    known = {ahead.key_for(row["note"]): row["category"] for row in reversed(mine) if row["note"]}
+    known = smart.book()
     seen = [("out", row["date"], row["amount"]) for row in mine] + [
         ("in", row["date"], row["amount"]) for row in get_db().execute("SELECT * FROM income WHERE user_id = ?", (g.user["id"],))]
     more, rows = max(0, len(rows) - statements.MAX_ROWS), rows[:statements.MAX_ROWS]
     for row in rows:
-        row["guess"] = guess_category(row["name"], known) if row["kind"] == "out" else (
+        row["guess"] = smart.guess(row["name"], known)[0] if row["kind"] == "out" else (
             "Salary" if re.search(r"\bsalary\b", row["name"], re.I) else "Refund" if re.search(r"refund|reversal", row["name"], re.I) else "Other")
         match = (row["kind"], row["date"], row["amount"])
         row["repeat"] = match in seen
         if row["repeat"]:
             seen.remove(match)  # two equal payments on one day are only both repeats if both are logged
         row["own"] = bool(re.search(r"self transfer|own account", row["name"], re.I))
-    return render_template("import.html", rows=rows, more=more, sources=INCOME_SOURCES)
+    return rows, more
 
 
 @app.route("/import/save", methods=["POST"])
@@ -156,6 +148,8 @@ def save_import():
     except (ValueError, KeyError, TypeError, AssertionError):
         flash("Something in that list didn't look right, so nothing was saved. Try the file again.", "error")
         return redirect(url_for("statement"))
+    for row in spent:
+        smart.learn(row[4], row[2])
     account = chosen_account()
     with get_db() as db:
         db.executemany("INSERT INTO expenses (user_id, amount, category, date, note, source, account_id) VALUES (?, ?, ?, ?, ?, 'import', ?)", [(*row, account) for row in spent])

@@ -6,14 +6,14 @@ Written: 14 December 2026
 
 CONTENTS
   1.  What Cashlume is
-  2.  The 26 features
+  2.  The 28 features
   3.  Accounts and signing in
   4.  Security
   5.  Emails and alerts
   6.  Languages
   7.  Website pages and design
   8.  Cookies and privacy
-  9.  Optional AI features (switched off)
+  9.  Cashlume AI
   10. How it is built
   11. Files in the project
   12. What the database stores
@@ -41,7 +41,7 @@ only when they submit something.
 
 
 ------------------------------------------------------------------------------
-2. THE 26 FEATURES (alphabetical, as in the Features menu)
+2. THE 28 FEATURES (alphabetical, as in the Features menu)
 ------------------------------------------------------------------------------
 
  1. 30-DAY FORECAST
@@ -56,6 +56,7 @@ only when they submit something.
 
  3. ADD AN EXPENSE
     Log cash, card or any other spending, with a category, note, date and tags.
+    Suggests a category from the name, and remembers it when you change one.
     Warns if the same payment seems to have been logged already.
 
  4. ALL TRANSACTIONS
@@ -114,38 +115,47 @@ only when they submit something.
     Logs a recharge and shows when the plan ends. The recharge itself is done
     with the operator.
 
-18. NET WORTH AND LOANS
+18. MONTHLY STORY
+    A short, plain summary of a month: what changed since the month before,
+    what caused it and one thing to try. Code works out every figure.
+
+19. NET WORTH AND LOANS
     What you own minus what you owe, entered by hand. Shows when a loan will be
     cleared, the interest and a monthly history.
 
-19. PAY WITH UPI
+20. PAY WITH UPI
     Scan a QR code or enter a UPI ID, then approve the payment in your own UPI
     app. You can also show a QR code to get paid. If location is allowed, it
     warns when a payment is made far from earlier ones.
 
-20. POCKET MONEY
+21. POCKET MONEY
     Regular allowances for children: what was given, spent and left.
 
-21. RECURRING PAYMENTS
+22. RECURRING PAYMENTS
     Finds payments that repeat, price rises and possible duplicates, and shows
     the yearly cost.
 
-22. REPORTS
+23. REPORTS
     Income and spending as PDF or Excel, including the April to March financial
     year, with tags for tax and GST.
 
-23. SAFE TO SPEND TODAY
+24. SAFE TO SPEND TODAY
     One number for the day, worked out from the budget, spending so far and
     unpaid bills.
 
-24. SAVINGS GOALS
+25. SAVINGS GOALS
     Several goals with targets, dates, progress and a suggested monthly amount,
     plus an emergency fund calculator.
 
-25. SPENDING CHARTS
+26. SCAM CHECKER
+    Paste an SMS, email or payment request to see its warning signs and what
+    to do. Works without an account and saves nothing. It never says that a
+    message is safe.
+
+27. SPENDING CHARTS
     Income and spending by category, for any dates.
 
-26. SPLIT WITH FRIENDS
+28. SPLIT WITH FRIENDS
     Divides a bill equally and makes a UPI QR code for each person's share.
 
 
@@ -187,6 +197,8 @@ The Account page
 Two-step sign-in, under Account > Security
   - Email code: 6 digits, works once, for 10 minutes, and only in the browser
     that asked for it.
+    It starts by itself once the site can send email. Each person can turn it
+    off with their password, and gets an email saying so.
   - Tap the number: the new device shows a number, and a signed-in device asks
     which of three numbers it is. A wrong answer or "No, it's not me" blocks
     the sign-in. It lasts 2 minutes, and Cashlume must be open on that device.
@@ -238,7 +250,10 @@ recovery code.
 ------------------------------------------------------------------------------
 6. LANGUAGES
 ------------------------------------------------------------------------------
-English, Hindi and Bengali, with more than 1,500 translated phrases in each.
+The Language menu at the top lists every finished language. English, Hindi and
+Bengali are written by hand, with about 2,000 phrases each. The others are
+translated by an AI model on this computer (tools/translate.py), and the menu
+says so. More appear as each one is finished.
 The Features menu follows each language's own alphabetical order.
 
 The Terms, the Privacy Policy and the emails are in English.
@@ -247,7 +262,13 @@ The Terms, the Privacy Policy and the emails are in English.
 ------------------------------------------------------------------------------
 7. WEBSITE PAGES AND DESIGN
 ------------------------------------------------------------------------------
-  - Home page with an interactive preview and a "See how it works" video.
+  - Home page with an interactive preview and a "See how it works" video with
+    a voice. It was filmed on this site with sample data.
+  - Tutorials: a short video with a voice and written steps for every feature,
+    at the end of the Features menu. They were recorded with sample data
+    (tools/record_tutorials.py).
+  - The voice is English. Subtitles are in the chosen language, and the
+    Subtitles button or the C key turns them on or off.
   - Dashboard with the main numbers and shortcuts.
   - One page for each feature.
   - About, Help, Feedback, Terms, Privacy and Cookies.
@@ -272,15 +293,60 @@ This is explained in the Privacy Policy.
 
 
 ------------------------------------------------------------------------------
-9. OPTIONAL AI FEATURES (SWITCHED OFF)
+9. CASHLUME AI
 ------------------------------------------------------------------------------
-  - Money assistant: answers questions about your own spending.
-  - Receipt scanning: fills in the expense form from a photo. The photo is
-    not saved, and nothing is logged until the person presses Add.
+The Cashlume AI menu has two AI features. Both ask guests to sign in:
+  - Autopilot: six jobs that run by themselves, such as finding bills,
+    a weekly summary and planning a budget.
+  - Money AI Team: type a goal, such as "I want to save 50,000 a month, my
+    salary is 1 lakh". Six helpers work out a plan and show every change. Then
+    choose "Do all for me" or approve each one. It plans saving or buying,
+    spending less, clearing a loan, sorting out bills and setting a budget.
+    Your plans, memory and the off switch are here too.
+    The difference: Autopilot repeats jobs, Money AI Team works on a goal.
 
-They use Claude, made by Anthropic, and each use costs money. They need an
-Anthropic account and AI_ENABLED=yes in .env. Each person must agree before
-anything is sent, and is limited to 20 requests an hour.
+    It keeps its own chat, separate from the assistant. It asks for anything it
+    doesn't know, and you can ask it anything else along the way.
+    For a trip it gives a day-by-day plan, a split of the budget and a way to
+    save the money, counting what you've already saved. Costs are rough
+    estimates, and it can't book anything.
+    If a goal doesn't fit, it finds the cuts in your records, picks a plan that
+    does fit and offers the others as buttons.
+
+Both chats can look up general questions on Wikipedia and Wikivoyage, the
+weather on open-meteo.com and daily exchange rates. Only a few search words
+are sent, never records. AI_WEB=no turns this off.
+
+Both chats use a small knowledge base about money, travel, everyday life and Cashlume
+(ai/knowledge/files), and work out EMI, SIP and percentages in code. Other
+general answers come from the AI model and can be wrong.
+
+The assistant is the chat button at the bottom of every page:
+  - Before sign-in it explains how any feature works, with examples. Questions
+    about the person's own money get a friendly request to log in.
+    Visitors can speak and listen too.
+  - After sign-in, and once the person agrees, it answers from their records.
+
+After sign-in, the assistant:
+  - Answers questions about spending, budgets, bills, forecasts and reports.
+  - Prepares bills, budgets, limits, goals, expenses and reminders. Nothing
+    is saved until the person presses Approve.
+  - Reads statements, and receipt photos if a vision model is running.
+  - Answers questions about a loan, insurance or rent PDF, and shows the exact
+    line and page. Figures and quotes that aren't in the PDF are refused. The
+    text is deleted with the chat. Scanned pages can't be read.
+  - Listens in English or Hindi, and reads answers aloud if the device has a
+    voice for the language. Speech becomes text on the site's own server, and
+    the recording isn't saved. The text is shown first, never sent by itself.
+  - Has a thumbs up and down under each answer. The words are kept only if the
+    person presses Share. "flask ai-ratings" lists them.
+  - Remembers only what it is asked to, and can be told to forget.
+  - Keeps no past chats. Money AI Team keeps its plans. It shows a list of everything it did or refused.
+  - Can never pay, transfer, delete records, or see passwords, PINs or OTPs.
+
+It uses the gemma3:4b model through Ollama, on the same computer as the site.
+Nothing goes to an AI company unless AI_PROVIDER=anthropic is set. Without a language model it uses fixed English
+wording. Each person must agree first. Full details are in docs/AI.md.
 
 
 ------------------------------------------------------------------------------
@@ -302,7 +368,8 @@ Python packages
   webauthn            passkeys
   phonenumbers        checks mobile numbers for each country
   certifi             security certificates for email and exchange rates
-  anthropic           the optional AI features
+  anthropic           the optional Claude connection
+  langgraph, pydantic the assistant's workflow and checks
   pytest, pytest-flask   testing
 
 
@@ -311,7 +378,9 @@ Python packages
 ------------------------------------------------------------------------------
   app.py               Main file: sign-up, sign-in and the core features
   account_pages.py     Accounts and cards, and the location check
-  assistant_pages.py   Optional AI features
+  ai_pages.py          The assistant's page and API
+  ai/                  The assistant: agents, tools, security, memory
+  assistant_pages.py   Receipt photos and the optional Claude connection
   currency_pages.py    Exchange rates
   data_pages.py        Reports and statement import
   group_pages.py       Groups and trips
@@ -329,13 +398,19 @@ Python packages
   statements.py        Reads bank and UPI statements
   xlsx.py              Excel files
   mailer.py            Sends email
+  steps.py             Writes the step-by-step log
+  logs/                One log file a day, kept for 30 days
   countries.py         Countries and calling codes
 
   database/db.py       Database tables and upgrades
   templates/           The pages and emails
   static/css/          Design
-  static/js/           Browser code and the Hindi and Bengali translations
-  tests/test_app.py    Automatic tests
+  static/js/           Browser code and the translations
+  static/video/        The walkthrough and the tutorials
+  tutorials.py         Tutorial pages, steps and subtitles
+  languages.py         The languages on offer
+  tools/               Scripts that translate and record the tutorials
+  tests/               Automatic tests
 
   .env                 Private settings. Never shared, and ignored by Git
   .env.example         A blank copy of the settings
@@ -406,9 +481,10 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 186 automatic tests, all passing on 14 December 2026.
+  - 416 automatic tests, all passing on 14 December 2026.
   - The main pages were checked in Chrome at computer and phone sizes, in all
     three languages.
+  - Both chats were tried with a real model (gemma3:4b) on this computer.
   - Email codes, tap the number and freezing were run from start to finish in
     Chrome, using a stand-in for the mail server.
   - Gmail accepted a real test email from Cashlume.
@@ -417,7 +493,7 @@ Not tested yet
   - Real UPI payments and scanning on a real phone
   - Safari and Firefox
   - The browser's own "Save password?" pop-up
-  - The AI features with the live service
+  - The assistant with Claude
   - Running online
 
 
@@ -474,7 +550,6 @@ Not tested yet
 19. IDEAS FOR LATER
 ------------------------------------------------------------------------------
 Can be built without outside accounts
-  - Adding expenses by voice
   - Shared savings goals, and group members who can only view
   - More bank statement layouts
   - Trip costs in other currencies

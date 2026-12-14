@@ -1,0 +1,23 @@
+# Cashlume with its own model server. After the first start: docker compose exec ollama ollama pull gemma3:4b
+services:
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      OLLAMA_URL: http://ollama:11434
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["cashlume:/data"]
+    restart: unless-stopped
+    healthcheck:
+      # Sends the site's own address, because an https site refuses any other name.
+      test: ["CMD", "python", "-c", "import os,urllib.request as r;from urllib.parse import urlsplit as u;r.urlopen(r.Request('http://127.0.0.1:8000/healthz',headers={'Host':u(os.environ.get('SITE_URL') or 'http://127.0.0.1').netloc}),timeout=5)"]
+      interval: 30s
+      timeout: 6s
+  ollama:  # no ports, so only Cashlume can reach it
+    image: ollama/ollama
+    volumes: ["models:/root/.ollama"]
+    restart: unless-stopped
+volumes:
+  cashlume:
+  models:

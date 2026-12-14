@@ -39,6 +39,11 @@ def save_reminders():
     return redirect(url_for("account", _anchor="alerts"))
 
 
+def remind_about_bills():
+    with get_db() as db:
+        db.execute("UPDATE users SET remind_bills = 1 WHERE id = ?", (g.user["id"],))
+
+
 @app.route("/reminders/stop/<token>", methods=["GET", "POST"])
 def stop_reminders(token):
     """The link in every reminder. It works without signing in, and asks first so mail scanners can't trigger it."""
@@ -115,6 +120,8 @@ def send_due(today):
 
 
 def run_reminders():
+    if not app.config["SMTP_HOST"]:
+        return 0
     with app.test_request_context(base_url=app.config["SITE_URL"]):
         return send_due(datetime.now(INDIA).date())
 
@@ -125,13 +132,21 @@ def send_reminders():
     print(f"{run_reminders()} sent")
 
 
+def run_automations():
+    if app.config["AI_ENABLED"]:
+        from ai.services import checks
+        with app.test_request_context(base_url=app.config["SITE_URL"]):
+            checks.look_for_everyone()
+
+
 def keep_reminding():
     while True:
         if 8 <= datetime.now(INDIA).hour < 21:
-            try:
-                run_reminders()
-            except Exception:  # one bad round must not stop the rest
-                app.logger.exception("Reminders could not be sent")
+            for job in (run_reminders, run_automations):
+                try:
+                    job()
+                except Exception:  # one bad round must not stop the rest
+                    app.logger.exception("A background job failed")
         time.sleep(1800)
 
 
@@ -141,5 +156,5 @@ starting = threading.Lock()
 @app.before_request
 def start_reminders():
     """Start on the first visit, because a web server's worker processes begin after this file is read."""
-    if app.config["SMTP_HOST"] and not app.testing and starting.acquire(blocking=False):
+    if (app.config["SMTP_HOST"] or app.config["AI_ENABLED"]) and not app.testing and starting.acquire(blocking=False):
         threading.Thread(target=keep_reminding, daemon=True).start()  # the lock is never released, so this runs once

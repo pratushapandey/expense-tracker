@@ -27,15 +27,15 @@
         <p><b>Save these recovery codes somewhere safe.</b> Each one works once if you lose your phone. They won't be shown again.</p>
         <ul class="codes">{% for code in codes %}<li>{{ code }}</li>{% endfor %}</ul>
         {% endif %}
-        {% macro off(way) %}<details><summary class="text-link">Turn it off</summary><form method="POST" action="{{ url_for('turn_off_two_step') }}">{{ csrf_field() }}<input type="hidden" name="way" value="{{ way }}">{{ confirm_field() }}<button class="button button-light">Turn off</button></form></details>{% endmacro %}
+        {% macro off(way, note='') %}<details><summary class="text-link">Turn it off</summary><form method="POST" action="{{ url_for('turn_off_two_step') }}">{% if note %}<p>{{ note }}</p>{% endif %}{{ csrf_field() }}<input type="hidden" name="way" value="{{ way }}">{{ confirm_field() }}<button class="button button-light">Turn off</button></form></details>{% endmacro %}
         {% macro setup(url, label) %}<details><summary class="text-link">Set it up</summary><form method="POST" action="{{ url }}">{{ csrf_field() }}{{ confirm_field() }}<button class="button">{{ label }}</button></form></details>{% endmacro %}
         {% if ways %}<p>✓ On. After your password, we ask for one of the steps below. You have {{ codes_left }} recovery code{{ '' if codes_left == 1 else 's' }} left.</p>
         {% else %}<p>Add a second step, so a stolen password isn't enough.</p>{% endif %}
         <ul class="rows two-ways">
             <li><div><h3>Email code{% if 'email' in ways %} <span class="is-on">✓ On</span>{% endif %}</h3><p>We email you six digits each time you sign in.</p>
-                {% if user.two_email and not email_always %}{{ off('email') }}
-                {% elif not user.two_email %}
-                {% if email_always %}<p class="ahead-hint">This is always on. Set it up once to get recovery codes, in case you can't open your email.</p>{% endif %}
+                {% if 'email' in ways %}{{ off('email', '' if user.totp else 'This also turns off Tap the number. After that, only your password is needed to sign in.' if user.two_tap else 'After that, only your password is needed to sign in.') }}{% endif %}
+                {% if not user.two_email %}
+                {% if 'email' in ways %}<p class="ahead-hint">Check your email once to get recovery codes, in case you can't open it later.</p>{% endif %}
                 <form method="POST" action="{{ url_for('start_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field">Your sign-in email<input type="email" value="{{ user.email }}" readonly></label><button class="button{{ ' button-light' if email_pending }}">{{ 'Send a new code' if email_pending else 'Send code' }}</button></form>
                 {% if email_pending %}
                 <form method="POST" action="{{ url_for('turn_on_email_codes') }}" class="one-line">{{ csrf_field() }}<label class="field">Code from the email<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required autofocus></label><button class="button">Check code</button></form>

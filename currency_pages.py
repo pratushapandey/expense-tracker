@@ -24,7 +24,7 @@ tried = 0.0
 def download():
     """Every rate as rupees for one unit, and the day it is from. Nothing about the visitor is sent."""
     secure = ssl.create_default_context(cafile=certifi.where())
-    with urllib.request.urlopen(urllib.request.Request(SOURCE, headers={"User-Agent": "Cashlume"}), timeout=5, context=secure) as answer:
+    with urllib.request.urlopen(urllib.request.Request(SOURCE, headers={"User-Agent": "personal-finance-site/1.0"}), timeout=5, context=secure) as answer:
         data = json.load(answer)
     rupee = float(data["rates"]["INR"])
     rates = {"EUR": rupee, **{code: rupee / float(rate) for code, rate in data["rates"].items() if code in NAMES}}

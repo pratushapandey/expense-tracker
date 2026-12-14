@@ -1,0 +1,3 @@
+{# Subtitles for a video with a voice, and the button that turns them on and off. static/js/video.js runs it. #}
+{% macro subtitle_track(slug) %}<track kind="subtitles" src="{{ url_for('subtitles', slug=slug, code=lang) }}" srclang="{{ lang }}" label="{{ languages[lang] }}" default>{% endmacro %}
+{% macro subtitle_button() %}<button type="button" class="cc-button" data-subtitles aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3.5"/><path d="M10.5 10.3a2.3 2.3 0 1 0 0 3.4M17.5 10.3a2.3 2.3 0 1 0 0 3.4"/></svg>Subtitles</button>{% endmacro %}

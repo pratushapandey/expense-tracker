@@ -29,11 +29,11 @@ Numbers refer to the 283-item feature list.
 - **Pocket money, CIBIL score history (typed in), About and Feedback.**
 - **Currency:** daily European Central Bank rates (235).
 - **Email reminders:** bills, card payments and low balance (part of 254–265). Needs the email settings.
-- **Money assistant and receipt scanning** (part of 32–48 and 105–118): built and tested without the live service. Needs an Anthropic account, charged by use.
+- **Money assistant and receipt scanning** (part of 32–48 and 105–118): built, with approvals, memory and daily checks. Tested with stand-in models only. Receipt photos and freer answers need a local model: see `docs/AI.md`.
+- **Newer AI parts:** voice in the chats (43), remembered categories, a monthly story, a scam checker, questions about a loan or insurance PDF, and ratings on answers. See `docs/AI.md`.
 - **Security:** two-step sign-in, passkeys, devices, new-device email, freeze, activity log (3, 4, 7–9, 199, 208, 209, 217).
 
 ## Next, with no outside accounts needed
-- Voice entry using the browser's own speech feature (43).
 - Shared savings goals and view-only group members (226, 227).
 - Importing more bank layouts, once there are real statements to test with.
 - Trip costs in other currencies with a rate typed by hand (234).

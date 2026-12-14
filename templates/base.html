@@ -5,14 +5,31 @@
         {% for slug, item in features.items() | sort(attribute='1.name') %}
         <li><a href="{{ url_for(item.page) }}"{% if request.endpoint == item.page %} aria-current="page"{% endif %}><b>{{ item.name }}</b><span>{{ item.about }}</span></a></li>
         {% endfor %}
+        <li data-last class="nav-tutorials"><a href="{{ url_for('tutorials') }}"{% if request.endpoint in ('tutorials', 'tutorial') %} aria-current="page"{% endif %}><b>Tutorials</b><span>Videos and steps for every feature</span></a></li>
     </ul>
 </details>
 {% endmacro -%}
-{% macro language_form(class) %}
-<form method="POST" action="{{ url_for('set_language') }}" class="{{ class }}" translate="no" aria-label="Language">{{ csrf_field() }}{% for code, name in languages.items() %}<button name="lang" value="{{ code }}" lang="{{ code }}" title="{{ name }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name if class != 'nav-lang' else {'en': 'EN', 'hi': 'हि', 'bn': 'বা'}[code] }}</button>{% endfor %}</form>
+{% macro ai_menu_links() %}
+{% if ai_menu %}<details class="nav-menu nav-ai">
+    <summary aria-label="Cashlume AI"><span class="nav-ai-long">Cashlume </span>AI</summary>
+    <ul>
+        {% for item in ai_menu.values() %}
+        <li><a href="{{ url_for(item.page) }}"{% if request.endpoint == item.page %} aria-current="page"{% endif %}><b>{{ item.name }}</b><span>{{ item.about }}</span></a></li>
+        {% endfor %}
+    </ul>
+</details>{% endif %}
+{% endmacro -%}
+{% macro language_menu() %}
+<details class="nav-menu nav-lang">
+    <summary aria-label="Language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Language</span></summary>
+    <form method="POST" action="{{ url_for('set_language') }}" aria-label="Language">{{ csrf_field() }}
+        <div translate="no">{% for code, name in languages.items() %}<button name="lang" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}</div>
+        {% if languages | length > 3 %}<p>English, Hindi and Bengali are written by us. The rest are translated by AI, so some wording may be off.</p>{% endif %}
+    </form>
+</details>
 {% endmacro -%}
 <!DOCTYPE html>
-<html lang="{{ lang }}">
+<html lang="{{ lang }}"{% if lang in right_to_left %} dir="rtl"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,6 +41,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% if ai_menu %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}">{% endif %}
     {% block head %}{% endblock %}
 </head>
 <body{% if not user %} data-guest{% endif %}>
@@ -37,18 +55,20 @@
             <div class="nav-links">
                 {% if user %}
                 <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
+                {{ ai_menu_links() }}
                 {{ features_menu() }}
                 <a href="{{ url_for('account') }}"{% if request.endpoint == 'account' %} aria-current="page"{% endif %}>Account</a>
                 <a class="nav-in-menu" href="{{ url_for('help_centre') }}"{% if request.endpoint == 'help_centre' %} aria-current="page"{% endif %}>Help</a>
                 <form class="nav-in-menu" method="POST" action="{{ url_for('logout') }}">{{ csrf_field() }}<button>Log out</button></form>
                 {% else %}
                 <a href="{{ url_for('landing') }}" class="nav-home"{% if request.endpoint == 'landing' %} aria-current="page"{% endif %}>Home</a>
+                {{ ai_menu_links() }}
                 {{ features_menu() }}
                 <a href="{{ url_for('help_centre') }}"{% if request.endpoint == 'help_centre' %} aria-current="page"{% endif %}>Help</a>
                 <a class="nav-in-menu" href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy</a>
                 <a href="{{ url_for('terms') }}" class="nav-terms"{% if request.endpoint == 'terms' %} aria-current="page"{% endif %}>Terms</a>
                 {% endif %}
-                {{ language_form('nav-lang') }}
+                {{ language_menu() }}
             </div>
         </div>
     </nav>
@@ -65,6 +85,7 @@
             <div class="footer-brand">
                 <a href="{{ url_for('landing') }}"><span class="brand-icon">◈</span> Cashlume</a>
                 <p>Know what's safe to spend, before you spend it.</p>
+                {% if ai_menu %}<nav class="footer-ai" aria-label="Cashlume AI">{% for item in ai_menu.values() %}<a href="{{ url_for(item.page) }}">{{ item.name }}</a>{% endfor %}</nav>{% endif %}
             </div>
             <nav aria-label="Features">
                 <h2>Features</h2>
@@ -77,6 +98,7 @@
             <nav aria-label="Support">
                 <h2>Support</h2>
                 <a href="{{ url_for('help_centre') }}">Help centre</a>
+                <a href="{{ url_for('tutorials') }}">Tutorials</a>
                 <a href="{{ url_for('help_centre', _anchor='contact') }}">Contact us</a>
                 <a href="{{ url_for('feedback') }}">Give feedback</a>
                 <a href="{{ url_for('forgot_password') }}">Reset password</a>
@@ -90,7 +112,6 @@
                 <button type="button" data-cookie-settings>Cookie settings</button>
             </nav>
         </div>
-        {{ language_form('footer-lang') }}
         <div class="footer-end">
             <p>© {{ year }} Cashlume. All rights reserved.</p>
             <p>Cashlume is not a bank or a payment service, and isn't affiliated with NPCI, Google or any UPI app.</p>
@@ -124,7 +145,47 @@
     </dialog>
     <script src="{{ url_for('static', filename='js/tap-answer.js') }}"></script>
     {% endif %}
+    {% if ai_menu and request.endpoint not in ('login', 'register', 'second_step', 'forgot_password', 'reset_password') and not (request.endpoint == 'money_ai_team' and ai_agreed(user)) %}
+    {% set ready = user and ai_agreed(user) %}
+    <div class="bot" id="bot"{% if ready %} data-ready{% endif %} hidden>
+        <section class="bot-panel" id="bot-panel" role="dialog" aria-labelledby="bot-title" hidden>
+            <header>
+                <h2 id="bot-title">Cashlume Assistant</h2>
+                <button type="button" id="bot-new" hidden>New chat</button>
+                <button type="button" id="bot-close" aria-label="Close chat">×</button>
+            </header>
+            <div class="bot-talk">
+                <p class="bot-hello">{% if ready %}Hi {{ user.name.split()[0] }}. Ask me about your money, or how anything here works.{% else %}Hi. I can explain how anything in Cashlume works, with examples.{% endif %}</p>
+                {% if user and not ready %}
+                <details class="bot-agree"><summary>Let me answer from your records</summary>
+                    {% if ai_outside() %}<p>Cashlume answers most questions by itself. When it can't, it sends your question, the last few messages, things you asked it to remember and the figures it looked up to Anthropic, the company that makes the Claude AI model. That can include expense notes, income totals, balances, bills and goals. Your name, email, card digits and payment locations are left out. If you attach a receipt, its photo is sent too.</p>
+                    {% else %}<p>The assistant runs on Cashlume's own server. Your questions and your money records aren't sent to any AI company.{% if config.AI_SETTINGS.web %} For a general question, such as "Who built the Taj Mahal?", it sends a few search words to Wikipedia or similar public sites.{% endif %}</p>{% endif %}
+                    <p>If you attach a loan or insurance document, {% if ai_outside() %}the parts that fit your question are sent to Anthropic too. Its{% else %}its{% endif %} text is deleted with the chat. Voice recordings are turned into text on Cashlume's own server and aren't saved.</p>
+                    <p>It can read what you've logged and suggest changes, such as a bill or a budget. Each change waits for you to approve it. It can't make payments, and it never asks for a PIN, OTP or password.</p>
+                    <p>The assistant deletes a chat after 30 minutes without a message. Money AI Team keeps your plans until you delete them. You can delete those, and anything it remembers, at any time.</p>
+                    <form method="POST" action="{{ url_for('allow_assistant') }}" id="agree-form">{{ csrf_field() }}<input type="hidden" name="allow" value="yes"><input type="hidden" name="back" value="{{ request.path }}"><button class="button">Agree and turn it on</button></form>
+                </details>
+                {% endif %}
+                <div id="notices" class="ai-notices" hidden></div>
+                <div class="chat" id="bot-chat" role="log" aria-live="polite"></div>
+                <div class="bot-ideas" id="bot-ideas">{% for idea in (ai_ideas if ready else ai_guide_ideas) %}<button type="button" data-ask="{{ idea }}">{{ idea }}</button>{% endfor %}</div>
+            </div>
+            {% if ready %}
+            <div class="bot-tools">
+                <label class="bot-attach">Attach<input type="file" class="sr-only" id="file" accept=".pdf,.csv,.xlsx,image/jpeg,image/png,image/webp"></label>
+            </div>
+            {% endif %}
+            <form id="bot-form" method="POST" action="/api/v1/ai/guide" novalidate>{{ csrf_field() }}<input name="question" maxlength="1000" autocomplete="off" placeholder="Type your question" aria-label="Your question">{% if ai_voice() %}<button type="button" class="mic" id="bot-mic" aria-label="Speak" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>{% endif %}<button id="bot-send">Ask</button></form>
+            <p class="bot-note" id="bot-heard" role="status" hidden></p>
+            <p class="bot-note">It can make mistakes, so check anything important.</p>
+        </section>
+        <button type="button" class="bot-button" id="bot-button" aria-label="Open chat" aria-expanded="false" aria-controls="bot-panel"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v4M5 17v4M27 17v4"/><rect x="8" y="8" width="16" height="15" rx="5"/><path d="M13 14v2M19 14v2M13 19.5h6M12 23v4l5-4"/></svg>{% if ai_news(user) %}<i><span class="sr-only">New message</span></i>{% endif %}</button>
+    </div>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+    {% if ai_menu %}<script src="{{ url_for('static', filename='js/ai.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bot.js') }}"></script>{% endif %}
     {% block scripts %}{% endblock %}
 </body>
 </html>

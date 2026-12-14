@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_video.html" import subtitle_track, subtitle_button with context %}
 
 {% block title %}Cashlume — Track Every Rupee{% endblock %}
 
@@ -33,11 +34,36 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12"/><path d="M9.5 7.5v9l7-4.5z"/></svg>
                 See how it works
             </button>
-            <a href="#features" class="intro-more">Learn More</a>
+            <a href="#{{ 'ai' if ai_menu else 'features' }}" class="intro-more">Learn More</a>
         </div>
         <div class="intro-dots" aria-hidden="true"><span></span><span></span><span></span></div>
     </div>
 </section>
+
+{% if ai_menu %}
+<section id="ai" class="lp lp-ai">
+    <div class="lp-inner">
+        <header class="why-head" data-reveal>
+            <h2>Two AI features that work for you. <span>You approve every change.</span></h2>
+        </header>
+        <div class="ai-pair">
+            <article class="ai-main-card" data-reveal>
+                <h3>Autopilot</h3>
+                <p>AI that handles the routine. It finds your repeating bills, watches for odd payments, writes a weekly summary and plans next month's budget.</p>
+                <div class="ai-demo" aria-hidden="true"><div><span>Needs your approval</span><b>Monthly bill: Netflix, ₹649</b><em>Approve</em></div></div>
+                <div class="ai-links"><a href="{{ url_for('autopilot') }}">Try Autopilot</a><button type="button" data-ask="How does Autopilot work?">How does it work?</button></div>
+            </article>
+            <article data-reveal>
+                <h3>Money AI Team</h3>
+                <p>Say what you want, like saving for a phone. Six AI helpers plan how, then do it all or ask you step by step.</p>
+                <ul><li>Spending guide</li><li>Budget planner</li><li>Forecaster</li><li>Report writer</li><li>Document reader</li><li>Organiser</li></ul>
+                <div class="ai-links"><a href="{{ url_for('money_ai_team') }}">Plan a goal</a><button type="button" data-ask="How does Money AI Team work?">How does it work?</button></div>
+            </article>
+        </div>
+        <p class="ai-promise" data-reveal>They can't make payments, and they never ask for a PIN, OTP or password.</p>
+    </div>
+</section>
+{% endif %}
 
 <section id="features" class="lp">
     <div class="lp-inner">
@@ -100,6 +126,25 @@
                 </ul>
             </div>
         </article>
+
+        <div class="more" data-reveal>
+            <h3>There's plenty more inside</h3>
+            <ul>
+                {% for slug, text in [
+                    ('forecast', 'Warns you up to 30 days before you run short.'),
+                    ('goals', 'Save for a trip or an emergency fund, month by month.'),
+                    ('groups', 'Share trip and flat costs, then see who owes whom.'),
+                    ('accounts', 'Bank balances and card limits that move as you spend.'),
+                    ('recurring', 'What your subscriptions cost in a year, and price rises.'),
+                    ('import', 'Bring in payments from your bank or UPI app.'),
+                    ('reports', 'PDF and Excel for any dates, including April to March.'),
+                    ('net-worth', 'What you own, what you owe and when a loan clears.'),
+                    ('insights', 'Your money habits, scored and explained.'),
+                ] %}
+                <li><a href="{{ url_for(features[slug].page) }}"><b>{{ features[slug].name }}</b><span>{{ text }}</span></a></li>
+                {% endfor %}
+            </ul>
+        </div>
     </div>
 </section>
 
@@ -186,6 +231,7 @@
                         ('Tells you what is safe to spend today', 'No', 'If you build it', 'Yes'),
                         ('Checks your budget before you pay', 'No', 'No', 'Yes'),
                         ('Sets bills aside for you', 'No', 'If you build it', 'Yes'),
+                        ('Finds your repeating bills with AI', 'No', 'No', 'Yes'),
                         ('Moves the money', 'Yes', 'No', 'Through your UPI app'),
                     ] %}
                     <tr><th scope="row">{{ feature }}</th><td>{{ us }}</td><td>{{ upi }}</td><td>{{ sheet }}</td></tr>
@@ -202,6 +248,7 @@
         <div data-reveal>
             <details><summary>Does Cashlume hold or move my money?</summary><p>No. Payments happen in your own UPI app, with your own PIN. Cashlume prepares the payment and keeps the record.</p></details>
             <details><summary>Can it see my bank account?</summary><p>No. It only knows what you add or confirm, so cash counts too.</p></details>
+            {% if ai_menu %}<details><summary>Can the AI change things on its own?</summary><p>No. Autopilot and Money AI Team can only prepare a change, such as a new bill. Nothing is saved until you press Approve, and they can't make payments.</p></details>{% endif %}
             <details><summary>How is "safe to spend" worked out?</summary><p>Your monthly budget, minus what you've spent and the bills you still have to pay, divided by the days left in the month.</p></details>
             <details><summary>What if I forget to log something?</summary><p>Add it later with the date you spent it. Your number corrects itself straight away.</p></details>
             <details><summary>Does the QR scanner work on every phone?</summary><p>It works in Chrome on Android. If your browser can't scan, type the UPI ID instead.</p></details>
@@ -230,6 +277,7 @@
         <video id="video-player" controls playsinline preload="none" width="1920" height="1080"
                poster="{{ url_for('static', filename='images/how-it-works-poster.webp') }}">
             <source src="{{ url_for('static', filename='video/how-it-works.mp4') }}" type="video/mp4">
+            {{ subtitle_track('how-it-works') }}
             Your browser can't play this video.
         </video>
         <div class="video-speed" role="group" aria-label="Playback speed">
@@ -238,6 +286,7 @@
             <button type="button" data-speed="1" aria-pressed="true">1×</button>
             <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
             <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            {{ subtitle_button() }}
         </div>
     </div>
 </dialog>
@@ -246,4 +295,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+<script src="{{ url_for('static', filename='js/video.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,22 @@
+{% extends "feature.html" %}
+{% block title %}Scam checker — Cashlume{% endblock %}
+{% block content %}
+<div class="page page-narrow">
+    {% if result %}
+    <section class="scam scam-{{ result.level }}" aria-labelledby="scam-title">
+        <h1 id="scam-title">{{ result.title }}</h1>
+        <p>{{ result.advice }}</p>
+        {% if result.signs %}<ul>{% for what, why in result.signs %}<li><b>{{ what }}</b><span>{{ why }}</span></li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% if result.level != 'none' %}<section class="panel"><h2>What to do now</h2><ul class="scam-steps">{% for step in steps %}<li>{{ step }}</li>{% endfor %}</ul></section>{% endif %}
+    {% else %}
+    <header class="page-head"><h1>Is this message a scam?</h1><p>Paste an SMS, WhatsApp message or email. You'll see its warning signs and what to do.</p></header>
+    {% endif %}
+    <form method="POST" action="{{ url_for('scam_check') }}" class="ticket" novalidate>
+        {{ csrf_field() }}
+        <label class="field">{{ 'Check another message' if result else 'The message' }}<textarea name="message" rows="6" maxlength="3000" required placeholder="Dear customer, your account will be blocked today. Update your KYC at…"></textarea></label>
+        <button class="button button-big">Check it</button>
+        <p class="ahead-hint">We don't save what you paste. Nobody, including us, will ever need your PIN or OTP.</p>
+    </form>
+</div>
+{% endblock %}

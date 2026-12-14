@@ -10,7 +10,8 @@ from flask import flash, g, redirect, render_template, request, session, url_for
 
 import mailer
 import security_pages
-from app import FEATURES, LANGUAGES, NO_PASSWORD, allowed, app, count_attempt, login_required, moment, record
+import languages
+from app import FEATURES, NO_PASSWORD, allowed, app, count_attempt, login_required, moment, record
 from countries import countries, parse_mobile, without_code
 from database.db import get_db
 
@@ -73,7 +74,7 @@ def save_details():
 @app.route("/language", methods=["POST"])
 def set_language():
     lang = request.form.get("lang")
-    if lang in LANGUAGES:
+    if lang in languages.available():
         session["lang"] = lang
         if g.user:
             with get_db() as db:

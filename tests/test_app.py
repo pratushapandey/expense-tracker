@@ -1,7 +1,9 @@
+import html
 import io
 import json
 import re
 import time
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -16,10 +18,12 @@ import countries
 import currency_pages
 import forecast
 import insights as maths
+import languages
 import mailer
 import reminder_pages
 import security_pages
 import statements
+import tutorials
 import xlsx
 from app import FEATURES, app, parse_amount, rupees
 from group_pages import equal_shares, settle
@@ -35,7 +39,7 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def client(tmp_path):
-    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), SMTP_HOST=None, SMTP_USER=None, SMTP_PASSWORD=None,
+    app.config.update(TESTING=True, DATABASE=str(tmp_path / "test.db"), LOG_DIR=str(tmp_path / "logs"), SMTP_HOST=None, SMTP_USER=None, SMTP_PASSWORD=None,
                       TRUSTED_HOSTS=None, SESSION_COOKIE_SECURE=False)
     with app.app_context():
         init_db()
@@ -230,7 +234,7 @@ def test_guests_can_open_features_and_return_after_signing_in(client, slug):
     assert f'href="{url}"' in client.get("/").data.decode()
     page = client.get(url)
     assert page.status_code == 200 and b"data-guest" in page.data
-    assert f'data-needs-login="{slug}"'.encode() in page.data or slug == "recurring" and b"feature=recurring" in page.data
+    assert f'data-needs-login="{slug}"'.encode() in page.data or slug == "recurring" and b"feature=recurring" in page.data or slug in ("scam-check", "monthly-story")  # nothing there needs an account
     page = client.get(f"/login?feature={slug}").data.decode()
     assert "Sign in to continue" in page and f"/register?feature={slug}" in page
     assert post_only(client, f"/register?feature={slug}", country="IN", phone="9876543210", name="A", email="a@example.com",
@@ -1182,6 +1186,8 @@ def claude(monkeypatch):
     monkeypatch.setattr(anthropic, "Anthropic", lambda **options: real(
         api_key="test", http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(answer)), **options))
     monkeypatch.setitem(app.config, "AI_ENABLED", True)
+    monkeypatch.setitem(app.config, "AI_SETTINGS", replace(app.config["AI_SETTINGS"], provider="anthropic", claude_model="claude-opus-5-5"))
+    monkeypatch.setitem(app.config, "AI_MODEL_PROVIDER", None)
     return asked, reply
 
 
@@ -1202,7 +1208,8 @@ def test_assistant_needs_agreement_and_leaves_out_personal_details(client, claud
     assert "error" in post(client, "/assistant/ask", question="Food?").json
 
 
-def test_assistant_is_hidden_until_switched_on(client):
+def test_assistant_is_hidden_when_switched_off(client, monkeypatch):
+    monkeypatch.setitem(app.config, "AI_ENABLED", False)
     join(client)
     assert client.get("/assistant").status_code == 404 and b"Scan a receipt" not in client.get("/expenses/add").data
     assert post(client, "/assistant/ask", question="Hi").status_code == 404
@@ -1375,6 +1382,41 @@ def test_both_translations_cover_the_same_phrases():
             assert len(re.findall(r"\{\*?\}", english)) == len(re.findall(r"\{\d?\}", other)), english
 
 
+def test_machine_translations_keep_figures_and_placeholders():
+    import tools.translate as tool
+    for code in languages.available():
+        if code in tool.LANGUAGES:
+            assert all(tool.good(tool.numbered(english), other, tool.LANGUAGES[code][1]) for english, other in tool.read(code).items()), code
+    assert set(tool.LANGUAGES) | set(languages.BY_HAND) == set(languages.NAMES)
+    assert not tool.good("You spent {1} on {2}.", "Gastaste {1}.", "LATIN") and not tool.good("Pay in 3 days", "Paga en 5 días", "LATIN") and not tool.good("Bills", "рахунки", "LATIN")
+
+
+def test_language_menu(client):
+    page = client.get("/").data.decode()
+    menu = page.split("nav-lang")[1].split("</details>")[0]
+    assert all(f'value="{code}"' in menu for code in languages.available()) and "footer-lang" not in page
+    with app.test_request_context():
+        assert "xx" not in languages.available()
+
+
+def test_tutorials_cover_everything(client, monkeypatch):
+    assert set(tutorials.STEPS) == set(tutorials.NAMES)
+    menu = client.get("/").data.decode().split('id="features-menu"')[1].split("</ul>")[0]
+    assert menu.rindex("<li") == menu.index("<li data-last")  # at the end of Features
+    page = client.get("/tutorials").data.decode()
+    assert all(f'href="/tutorials/{slug}"' in page for slug in tutorials.STEPS)
+    for slug, steps in tutorials.STEPS.items():
+        assert html.escape(steps[0], quote=True).replace("&#x27;", "&#39;") in client.get(f"/tutorials/{slug}").data.decode()
+    assert client.get("/tutorials/nothing").status_code == 404
+    monkeypatch.setattr(tutorials, "times", lambda: {"bills": {"steps": [[0.5, 3], [3.2, 62.25], [63, 70]]}})
+    page = client.get("/tutorials/bills").data.decode()
+    assert 'src="/tutorials/bills/en.vtt"' in page and "data-subtitles" in page and tutorials.STEPS["bills"][0] in client.get("/tutorials/bills/en.vtt").text
+    post(client, "/language", lang="hi")
+    assert 'src="/tutorials/bills/hi.vtt" srclang="hi"' in client.get("/tutorials/bills").data.decode()
+    said = client.get("/tutorials/bills/hi.vtt")
+    assert said.mimetype == "text/vtt" and "00:00:03.200 --> 00:01:02.250" in said.text and re.search("[\u0900-\u097f]", said.text)
+
+
 def test_mobile_numbers_by_country():
     good = {("IN", "98765 43210"): "+919876543210", ("IN", "+91 98765 43210"): "+919876543210", ("GB", "07400 123456"): "+447400123456",
             ("US", "(201) 555-0123"): "+12015550123", ("AE", "050 123 4567"): "+971501234567", ("BD", "01812-345678"): "+8801812345678"}
@@ -1422,7 +1464,7 @@ def test_cookie_choices_are_offered_everywhere(client):
 def test_features_are_listed_alphabetically(client):
     menu = client.get("/").data.decode().split('id="features-menu"')[1].split("</ul>")[0]
     names = [name.lower() for name in re.findall(r"<b>(.*?)</b>", menu)]
-    assert len(names) == len(FEATURES) and names == sorted(names)
+    assert names.pop() == "tutorials" and len(names) == len(FEATURES) and names == sorted(names)
 
 
 def test_test_email_command(client, outbox):
@@ -1579,7 +1621,7 @@ def test_everyone_gets_an_email_code_once_email_works(client, outbox):
     assert b"data-guest" in client.get("/dashboard").data
     post(client, "/login/code", code=emailed_code(outbox))
     assert b"data-guest" not in client.get("/dashboard").data
-    assert b"always on" in client.get("/security").data
+    assert b"only your password is needed" in client.get("/security").data
     other = app.test_client()
     assert b"One more step" in join(other, email="ravi@example.com").data
     post(other, "/login/code", code=emailed_code(outbox))
@@ -1633,3 +1675,100 @@ def test_freezing_needs_the_password_and_the_second_step(client, outbox):
         assert frozen() == want
     post(client, "/security/freeze/code", code=code)  # nothing is waiting any more
     assert not frozen()
+
+
+# ---- Scam checker, monthly story and remembered categories ----
+
+@pytest.mark.parametrize("level, text", [
+    ("high", "Dear customer your SBI account will be blocked today. Update PAN at http://sbi-kyc.xyz"), ("high", "Share the OTP you received to confirm delivery"),
+    ("high", "Army officer here, scan this QR to receive advance payment"), ("high", "This is CBI officer. A parcel in your name has drugs, stay on video call"),
+    ("high", "Hi mum, this is my new number, my phone broke. Please send 15000"), ("high", "You have won KBC lottery, pay processing fee Rs 9500"), ("high", "Install AnyDesk so we can process your refund"),
+    ("some", "Your flight is on time. Web check-in: https://www.goindigo.in"),
+    ("none", "Rs 500.00 debited from A/c XX1234 to SWIGGY. Not you? Call 18002586161"), ("none", "Your OTP for login is 482913. Do not share it with anyone."),
+    ("none", "Your card ending 4821 expires in 01/27. A new card is on its way."), ("none", "Dinner at 8? I'll book the table")])
+def test_scam_rules(client, level, text):
+    import scams
+    with app.app_context():
+        assert scams.check(text, False)["level"] == level
+
+
+def test_a_model_can_only_add_a_warning(client, monkeypatch):
+    import scams
+    class Says:
+        sparing, scam = False, False
+        available = lambda self: True
+        def chat(self, system, messages, schema=None):
+            assert "482913" not in messages[0]["content"]
+            return {"scam": self.scam}
+    model = Says()
+    monkeypatch.setattr(scams, "provider", lambda: model)
+    assert scams.check("Share the OTP you received")["level"] == "high" and scams.check("See you at 8. My OTP 482913")["level"] == "none"
+    model.scam = True
+    assert scams.check("Dinner at 8?")["level"] == "some"
+
+
+def test_scam_page_works_without_an_account(client):
+    page = post(client, "/scam-check", message="Share your OTP <script>alert(1)</script> to claim the prize").data
+    assert b"This looks like a scam" in page and b"<script>alert" not in page and b"1930" in page
+    assert b"Paste the message first" in post(client, "/scam-check", message=" ").data
+    assert "never" not in client.get("/scam-check").data.decode().split("<h1")[1].split("</h1>")[0]
+
+
+def test_monthly_story():
+    import story
+    row = lambda day, amount, category, note="", bill=0: {"date": day, "amount": amount * 100, "category": category, "note": note, "is_bill": bill}
+    now = [row("2026-11-12", 6000, "Shopping", "Croma"), row("2026-11-02", 500, "Food", "Swiggy"), row("2026-11-09", 400, "Food", "swiggy"), row("2026-11-20", 500, "Food", "Swiggy")]
+    then = [row("2026-10-04", 1000, "Shopping", "Shirt"), row("2026-10-09", 4000, "Food", "Groceries")]
+    told = story.tell(date(2026, 11, 1), date(2026, 11, 30), False, now, then, [then, then], 10_000_00, {}, None, False)
+    text = " ".join(told["lines"])
+    for part in ("You spent ₹7,400 in November.", "₹2,400 more than in October", "Shopping went up the most, by ₹5,000.", "Croma: ₹6,000 on 12 Nov", "Food went down the most, by ₹2,600.", "Swiggy came to ₹1,400 over 3 payments", "you kept ₹2,600"):
+        assert part in text
+    assert "₹1,000 limit for Shopping" in told["try"][0]
+    assert "over its limit" in story.tell(date(2026, 11, 1), date(2026, 11, 30), False, now, then, [then], 0, {"Food": 100000}, None, False)["try"][0]
+    assert story.tell(date(2026, 11, 1), date(2026, 11, 30), False, [], [], [], 0, {}, None, False)["rows"] == []
+
+
+def test_monthly_story_page(client):
+    assert b"Sample data" in client.get("/monthly-story").data
+    join(client)
+    assert b"Nothing is logged" in client.get("/monthly-story").data
+    assert client.get("/monthly-story?month=2026-01").status_code == 200
+    assert client.get("/monthly-story?month=2999-01").status_code == client.get("/monthly-story?month=x").status_code == 404
+
+
+def test_categories_are_remembered(client):
+    look = lambda note: client.get("/expenses/category", query_string={"note": note}).json
+    assert look("Blinkit") == {"category": "Food", "why": "common"} and look("Zzz") == {"category": None, "why": None}
+    join(client)
+    post(client, "/expenses/add", amount="300", category="Food", note="Blinkit")
+    page = post(client, "/expenses/1/edit", amount="300", category="Shopping", date=date.today().isoformat(), note="Blinkit").data.decode()
+    assert "Next time, Blinkit will go to Shopping." in page
+    assert look("blinkit 12") == {"category": "Shopping", "why": "yours"} and look("Blinkit order") == {"category": "Shopping", "why": "similar"}
+    post(client, "/expenses/add", amount="300", category="Other", note="Blinkit")
+    assert rows("SELECT * FROM learned_categories") == []
+    post(client, "/logout")
+    join(client, email="b@example.com")
+    assert look("Blinkit")["why"] == "common"  # one person's choices never reach another
+
+
+def test_email_codes_can_be_turned_off(client, outbox):
+    app.config.update(SMTP_HOST="mail", SMTP_USER="me", SMTP_PASSWORD="secret")
+    join(client)
+    post(client, "/login/code", code=emailed_code(outbox))
+    assert b"doesn&#39;t match" in post(client, "/security/codes/off", way="email", confirm="wrong").data
+    assert rows("SELECT email_off FROM users") == [{"email_off": 0}]
+    turn_on_email(client, outbox)
+    assert b"Two-step sign-in is off" in post(client, "/security/codes/off", way="email", confirm="long-password").data
+    assert "were just turned off" in outbox[-1][1] and rows("SELECT * FROM recovery_codes") == []
+    post(client, "/logout")
+    sent = len(outbox)
+    password_step(client)
+    assert b"data-guest" not in client.get("/dashboard").data and not any("code is" in body for _, body in outbox[sent:])
+    assert b"recovery codes now" in turn_on_email(client, outbox)
+    post(client, "/logout")
+    assert b"One more step" in password_step(client)
+    post(client, "/login/code", code=emailed_code(outbox))
+    with app.app_context(), get_db() as db:
+        db.execute("UPDATE users SET totp = 'JBSWY3DPEHPK3PXP'")
+    assert b"other steps still work" in post(client, "/security/codes/off", way="email", confirm="long-password").data
+    assert len(rows("SELECT * FROM recovery_codes")) == 8  # still needed for the app

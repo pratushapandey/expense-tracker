@@ -1,4 +1,4 @@
-// Shows the site in Hindi or Bengali. The page is written in English; lang-hi.js and lang-bn.js map each
+// Shows the site in another language. The page is written in English; lang-hi.js, lang-ta.js and so on map each
 // phrase to its translation. In a phrase, {} stands for a number, an amount or a date, and {*} for any text.
 // Translations take them in the same order, or by position as {1}, {2}. Anything not listed stays in English.
 (() => {
@@ -43,13 +43,14 @@
         for (const mark of [' · ', ' — ']) if (text.includes(mark)) return text.split(mark).map(translate).join(mark);
         const list = text.split(', ');
         if (list.length > 1 && list.every(item => words.has(item))) return list.map(item => words.get(item)).join(', ');
+        const sentences = text.split(/(?<=[.!?]) (?=[A-Z₹])/); // an answer put together from several phrases
         for (const { test, other } of patterns) {
             const found = test.exec(text);
-            if (!found) continue;
+            if (!found || sentences.length > 1 && found.slice(1).some(part => /[.!?] [A-Z₹]/.test(part))) continue;
             let next = 1;
             return other.replace(/\{(\d?)\}/g, (_, n) => { const part = found[n || next++]; return phrase(part) ?? part; });
         }
-        return text;
+        return sentences.length > 1 ? sentences.map(translate).join(' ') : text;
     }
 
     const SKIP = '[translate="no"], script, style, textarea';
@@ -88,5 +89,5 @@
 
     // Lists that are alphabetical in English are put in order again for this language.
     document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-sorted]').forEach(list =>
-        list.append(...[...list.children].sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim(), locale)))));
+        list.append(...[...list.children].sort((a, b) => ('last' in a.dataset) - ('last' in b.dataset) || a.textContent.trim().localeCompare(b.textContent.trim(), locale)))));
 })();

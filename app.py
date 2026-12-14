@@ -24,8 +24,12 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import budget
 import forecast as ahead
+import help_text
+import languages
 import mailer
+import steps
 from countries import countries, parse_mobile
+from ai import config as ai_config
 from database.db import close_db, get_db, init_db, seed_db
 
 CATEGORIES = {
@@ -61,6 +65,8 @@ FEATURES = {
     "future": {"name": "Future simulator", "about": "Small changes over many years", "page": "future"},
     "split": {"name": "Split with friends", "about": "A UPI code for each person's share", "page": "split"},
     "groups": {"name": "Groups and trips", "about": "Shared costs, budgets and settling up", "page": "groups"},
+    "monthly-story": {"name": "Monthly story", "about": "What changed, why and what to try", "page": "monthly_story"},
+    "scam-check": {"name": "Scam checker", "about": "Paste a message, see the warning signs", "page": "scam_check"},
     "charts": {"name": "Spending charts", "about": "See where it went, for any dates", "page": "charts"},
     "budget": {"name": "Budget and limits", "about": "Cap the month or a single category", "page": "limits"},
     "currency": {"name": "Currency converter", "about": "Today's rates, in rupees", "page": "currency"},
@@ -68,11 +74,16 @@ FEATURES = {
     "import": {"name": "Import a statement", "about": "From your bank or UPI app", "page": "statement"},
     "export": {"name": "Download your data", "about": "Expenses and income as CSV files", "page": "export"},
 }
-LANGUAGES = {"en": "English", "hi": "हिन्दी", "bn": "বাংলা"}
+# AI has its own highlighted menu, in this order. Both need sign-in. The assistant is the chat button, not a page.
+AI_PAGES = {
+    "autopilot": {"name": "Autopilot", "about": "AI that does routine jobs on time", "page": "autopilot"},
+    "money-ai-team": {"name": "Money AI Team", "about": "Say your goal, AI plans the rest", "page": "money_ai_team"},
+}
+CHAT = {"assistant": {"name": "the assistant", "page": "dashboard"}}
 # Signed-in people without a mobile number can still reach these. Everything else asks for it first.
-NO_PHONE_NEEDED = {"static", "landing", "login", "register", "logout", "account", "settings", "save_details", "set_language",
+NO_PHONE_NEEDED = {"static", "landing", "login", "register", "logout", "account", "settings", "save_details", "set_language", "tutorials", "tutorial", "subtitles",
                    "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze", "freeze_code",
-                   "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password"}
+                   "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password", "healthz"}
 INDIA = timezone(timedelta(hours=5, minutes=30))
 ACCOUNT_KINDS = ("Bank account", "Credit card")
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
@@ -100,6 +111,7 @@ data_dir = os.environ.get("DATA_DIR") or app.instance_path
 os.makedirs(data_dir, exist_ok=True)
 app.config.update(
     DATABASE=os.path.join(data_dir, "cashlume.db"),
+    LOG_DIR=os.environ.get("LOG_DIR") or os.path.join(os.environ.get("DATA_DIR") or app.root_path, "logs"),
     SECRET_KEY=load_secret_key(data_dir),
     SITE_URL=(os.environ.get("SITE_URL") or "http://127.0.0.1:5001").rstrip("/"),
     SMTP_HOST=os.environ.get("SMTP_HOST"),
@@ -111,17 +123,17 @@ app.config.update(
     COMPANY_ADDRESS=os.environ.get("COMPANY_ADDRESS") or "[Registered address]",
     COMPANY_CITY=os.environ.get("COMPANY_CITY") or "[City, State]",
     GRIEVANCE_OFFICER=os.environ.get("GRIEVANCE_OFFICER") or "[Grievance Officer name]",
-    AI_ENABLED=os.environ.get("AI_ENABLED", "").strip().lower() in ("1", "yes", "true", "on"),
+    AI_ENABLED=os.environ.get("AI_ENABLED", "").strip().lower() not in ("0", "no", "false", "off"),
+    AI_SETTINGS=ai_config.load(),
     MAX_CONTENT_LENGTH=64 * 1024,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_HTTPONLY=True,
 )
+steps.follow(app)
 if app.config["SITE_URL"].startswith("https://"):
     # Online, the host's proxy handles https and passes the visitor's details along.
     app.config.update(SESSION_COOKIE_SECURE=True, TRUSTED_HOSTS=[urlsplit(app.config["SITE_URL"]).hostname])
     app.wsgi_app = ProxyFix(app.wsgi_app)
-if app.config["AI_ENABLED"]:
-    FEATURES["assistant"] = {"name": "Money assistant", "about": "Ask about your own spending", "page": "assistant"}
 app.teardown_appcontext(close_db)
 with app.app_context():
     init_db()
@@ -203,7 +215,12 @@ def template_helpers():
         "year": date.today().year,
         "categories": categories(),
         "features": FEATURES,
-        "languages": LANGUAGES,
+        "ai_pages": AI_PAGES | CHAT,
+        "ai_menu": AI_PAGES if app.config["AI_ENABLED"] else {},
+        "ai_news": ai_pages.news,
+        "languages": languages.available(),
+        "right_to_left": languages.RIGHT_TO_LEFT,
+        "by_hand": languages.BY_HAND,
         "lang": language(),
         "my_accounts": user_accounts,
         "last_account": last_account,
@@ -215,7 +232,7 @@ def template_helpers():
 def language():
     """The signed-in person's choice, or this browser's."""
     chosen = (g.user["lang"] if g.get("user") else None) or session.get("lang")
-    return chosen if chosen in LANGUAGES else "en"
+    return chosen if chosen in languages.available() else "en"
 
 
 @app.before_request
@@ -230,17 +247,25 @@ def load_user():
             g.user = user
     if g.user and request.endpoint in ("statement", "save_import"):
         request.max_content_length = 6 * 1024 * 1024  # statements are larger than any other form
+    if request.endpoint == "ai_speech":
+        request.max_content_length = 1100 * 1024  # 30 seconds of sound, from visitors too
+    if g.user and request.endpoint == "ai_document":
+        request.max_content_length = 6 * 1024 * 1024
     if g.user and request.endpoint == "scan_receipt":
         request.max_content_length = 4 * 1024 * 1024
-    if request.method == "POST":
-        sent = request.form.get("csrf_token", "")
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
         if not secrets.compare_digest(sent.encode(), session.get("csrf", "").encode()) or not sent:
             abort(400, "This page was open too long. Go back, refresh it and try again.")
-    if g.user and g.user["frozen"] and (request.method == "POST" or request.endpoint in DOWNLOADS) \
+    if g.user and g.user["frozen"] and (request.method not in ("GET", "HEAD", "OPTIONS") or request.endpoint in DOWNLOADS) \
             and request.endpoint not in ("freeze", "freeze_code", "logout", "sign_out_device"):
+        if request.path.startswith("/api/"):
+            return jsonify(error="Your account is frozen. Unfreeze it on the Security page first."), 403
         flash("Your account is frozen, so nothing was changed. Unfreeze it here first.", "error")
         return redirect(url_for("security"))
     if g.user and not g.user["phone"] and request.endpoint not in NO_PHONE_NEEDED and request.endpoint:
+        if request.path.startswith("/api/"):
+            return jsonify(error="Add your mobile number on the Account page first."), 403
         if request.method == "GET":
             session["heading"] = request.full_path.rstrip("?")
         flash("Add your mobile number to start using Cashlume.", "error")
@@ -283,6 +308,7 @@ def device_label(agent):
 
 
 def record(owner, what):
+    steps.write("account", what, person=owner)
     with get_db() as db:
         db.execute("INSERT INTO activity (user_id, what, at) VALUES (?, ?, ?)", (owner, what, int(time.time())))
         db.execute("DELETE FROM activity WHERE at < ?", (int(time.time()) - 180 * 86400,))
@@ -301,7 +327,8 @@ def ask_to_sign_in():
             "charts": "charts", "limits": "budget", "export_expenses": "export",
             "export_income": "export", "add_income": "income", "add_category": "transactions", "add_goal": "goals",
             "set_balance": "forecast", "start_challenge": "insights", "add_holding": "net-worth",
-            "add_account": "accounts", "move_money": "accounts", "add_recharge": "recharge", "add_pocket": "pocket-money", "add_score": "cibil-score", "ask": "assistant", "allow_assistant": "assistant",
+            "add_account": "accounts", "move_money": "accounts", "add_recharge": "recharge", "add_pocket": "pocket-money", "add_score": "cibil-score", "ask": "assistant", "allow_assistant": "assistant", 
+            "autopilot": "autopilot", "switch_automation": "autopilot", "run_automation": "autopilot", "money_ai_team": "money-ai-team",
             "add_group": "groups", "report_xlsx": "reports"}.get(request.endpoint)
     return redirect(url_for("login", feature=slug))
 
@@ -323,14 +350,16 @@ def user_id():
 def wanted_feature():
     """The feature someone was heading for when asked to sign in, or None."""
     slug = request.args.get("feature")
-    return slug if slug in FEATURES else None
+    return slug if slug in FEATURES or app.config["AI_ENABLED"] and slug in AI_PAGES | CHAT else None
 
 
 def after_sign_in():
     if session.get("joining"):  # they followed a group invite
         return redirect(url_for("join_group", token=session.pop("joining")))
     slug = wanted_feature()
-    return redirect(url_for(FEATURES[slug]["page"] if slug else "dashboard"))
+    if slug in CHAT:  # they asked for something in the chat, so it opens for them
+        return redirect(url_for("dashboard", _anchor="chat"))
+    return redirect(url_for((FEATURES | AI_PAGES)[slug]["page"] if slug else "dashboard"))
 
 
 def fingerprint(user):
@@ -444,6 +473,8 @@ def protect(response):
 def show_error(error):
     if isinstance(error, SecurityError):  # the request named some other website, so no links can be built
         return "Unknown address", 400
+    if request.path.startswith("/api/"):
+        return jsonify(error=error.description if error.code == 400 else {404: "Not found.", 413: "That file is too large."}.get(error.code, "Something went wrong.")), error.code
     return render_template("error.html", error=error), error.code
 
 
@@ -458,7 +489,7 @@ def landing():
 
 @app.route("/help")
 def help_centre():
-    return render_template("help.html")
+    return render_template("help.html", topics=help_text.TOPICS)
 
 
 @app.route("/cookies")
@@ -604,6 +635,7 @@ def delete_account():
     if not sure:
         flash("That doesn't match, so nothing was deleted.", "error")
         return redirect(url_for("account"))
+    ai_pages.forget_progress()
     with get_db() as db:
         db.execute("DELETE FROM users WHERE id = ?", (g.user["id"],))
         # Groups stay for the other people in them, but not when nobody is left.
@@ -664,7 +696,7 @@ def dashboard():
     bills = budget.bills_this_month(get_db(), user_id(), today)
     return render_template(
         "dashboard.html", summary=month_summary(), daily=daily, total=sum(daily), recent=recent_expenses("date DESC, id DESC"),
-        outlook=outlook(today) if g.user else None,
+        outlook=outlook(today) if g.user else None, ai_waiting=len(ai_pages.automations.waiting()) if g.user and app.config["AI_ENABLED"] else 0,
         health=money.health_now(today) if g.user else None, worth=money.worth_now() if g.user else None,
         yearly=sum(item["yearly"] for item in repeating(today)) if g.user else None,
         goals=goals_so_far()[:3], earned=monthly_totals("income", today, 1)[0]["total"],
@@ -783,6 +815,16 @@ def limits():
     return render_template("budget.html", limits=category_limits(), spent=spent_by_category(date.today()))
 
 
+def save_monthly_budget(amount):
+    with get_db() as db:
+        db.execute("UPDATE users SET monthly_budget = ? WHERE id = ?", (amount, g.user["id"]))
+
+
+def save_category_limit(category, amount):
+    with get_db() as db:
+        db.execute("INSERT OR REPLACE INTO limits VALUES (?, ?, ?)", (g.user["id"], category, amount))
+
+
 @app.route("/budget/monthly", methods=["POST"])
 @login_required
 def set_budget():
@@ -791,12 +833,26 @@ def set_budget():
     if monthly is None:
         flash("Enter a monthly budget above zero.", "error")
     else:
-        with get_db() as db:
-            db.execute("UPDATE users SET monthly_budget = ? WHERE id = ?", (monthly, g.user["id"]))
+        save_monthly_budget(monthly)
     return redirect(url_for("safe_to_spend"))
 
 
 # ---- Expenses ----
+
+def save_expense(values, source="manual", account=None, lat=None, lng=None):
+    """Log an expense and send any alert. Returns whether an identical one was there already."""
+    row = {**values, "user_id": g.user["id"], "source": source, "account": account, "lat": lat, "lng": lng}
+    with get_db() as db:
+        repeat = db.execute(
+            """SELECT 1 FROM expenses WHERE user_id = :user_id AND amount = :amount AND category = :category
+               AND date = :date AND note = :note""", row).fetchone()
+        db.execute(
+            """INSERT INTO expenses (user_id, amount, category, date, note, tags, source, account_id, lat, lng)
+               VALUES (:user_id, :amount, :category, :date, :note, :tags, :source, :account, :lat, :lng)""", row)
+    smart.learn(values["note"], values["category"])
+    reminder_pages.alert(values["amount"], values["note"] or values["category"])
+    return repeat is not None
+
 
 @app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
@@ -814,16 +870,8 @@ def add_expense():
         flash(error, "error")
     else:
         lat, lng = read_place() if source != "manual" else (None, None)
-        row = {**values, "user_id": g.user["id"], "source": source, "account": chosen_account(), "lat": lat, "lng": lng}
-        with get_db() as db:
-            repeat = db.execute(
-                """SELECT 1 FROM expenses WHERE user_id = :user_id AND amount = :amount AND category = :category
-                   AND date = :date AND note = :note""", row).fetchone()
-            db.execute(
-                """INSERT INTO expenses (user_id, amount, category, date, note, tags, source, account_id, lat, lng)
-                   VALUES (:user_id, :amount, :category, :date, :note, :tags, :source, :account, :lat, :lng)""", row)
+        repeat = save_expense(values, source, chosen_account(), lat, lng)
         flash(f"{rupees(values['amount'])} added to {values['category']}.")
-        reminder_pages.alert(values["amount"], values["note"] or values["category"])
         if repeat:
             flash("You already had one exactly like it. If it's a repeat, delete it in All transactions.", "error")
     return redirect(url_for({"upi": "pay", "bank": "bank_transfer"}.get(source, "add_expense")))
@@ -840,7 +888,9 @@ def edit_expense(id):
                 db.execute("UPDATE expenses SET amount = :amount, category = :category, date = :date, note = :note, "
                            "tags = :tags, moves_account = CASE WHEN account_id IS :account THEN moves_account ELSE 1 END, "
                            "account_id = :account WHERE id = :id", {**values, "id": id, "account": chosen_account()})
-            flash("Expense updated.")
+            smart.learn(values["note"], values["category"])
+            moved = values["note"] and values["category"] not in (expense["category"], "Other")
+            flash(f"Expense updated. Next time, {values['note']} will go to {values['category']}." if moved else "Expense updated.")
             return redirect(url_for("transactions"))
     return render_template("edit_expense.html", expense=expense, error=error, today=date.today()), 400 if error else 200
 
@@ -903,6 +953,11 @@ def bills():
                            bills=budget.bills_this_month(get_db(), user_id(), today))
 
 
+def save_bill(name, amount, due_day):
+    with get_db() as db:
+        db.execute("INSERT INTO bills (user_id, name, amount, due_day) VALUES (?, ?, ?, ?)", (g.user["id"], name, amount, due_day))
+
+
 @app.route("/bills/add", methods=["POST"])
 @login_required
 def add_bill():
@@ -912,9 +967,7 @@ def add_bill():
     if not name or amount is None or due_day is None or not 1 <= due_day <= 31:
         flash("Enter the bill's name, amount and a due day from 1 to 31.", "error")
     else:
-        with get_db() as db:
-            db.execute("INSERT INTO bills (user_id, name, amount, due_day) VALUES (?, ?, ?, ?)",
-                       (g.user["id"], name, amount, due_day))
+        save_bill(name, amount, due_day)
         flash(f"{name} added. It's now set aside from your budget.")
     return redirect(url_for("bills"))
 
@@ -1267,6 +1320,7 @@ def delete_category():
     with get_db() as db:
         db.execute("UPDATE expenses SET category = 'Other' WHERE user_id = ? AND category = ?", mine)
         db.execute("DELETE FROM limits WHERE user_id = ? AND category = ?", mine)
+        db.execute("DELETE FROM learned_categories WHERE user_id = ? AND category = ?", mine)
         db.execute("DELETE FROM categories WHERE user_id = ? AND name = ?", mine)
     flash(f"{name} removed. Its expenses moved to Other.")
     return redirect(url_for("transactions"))
@@ -1300,6 +1354,17 @@ def goals():
                            typical=sum(past) // len(past) // 100 * 100 if past else None)
 
 
+def save_goal(name, target, due):
+    with get_db() as db:
+        db.execute("INSERT INTO goals (user_id, name, target, due) VALUES (?, ?, ?, ?)", (g.user["id"], name, target, due and due.isoformat()))
+
+
+def move_goal_due(name, due):
+    """True if there was such a goal. What's saved and the target stay as they are."""
+    with get_db() as db:
+        return db.execute("UPDATE goals SET due = ? WHERE user_id = ? AND lower(name) = lower(?)", (due.isoformat(), g.user["id"], name)).rowcount > 0
+
+
 @app.route("/goals/add", methods=["POST"])
 @login_required
 def add_goal():
@@ -1310,9 +1375,7 @@ def add_goal():
     elif due and due <= date.today():
         flash("Choose a date in the future, or leave it empty.", "error")
     else:
-        with get_db() as db:
-            db.execute("INSERT INTO goals (user_id, name, target, due) VALUES (?, ?, ?, ?)",
-                       (g.user["id"], name, target, due and due.isoformat()))
+        save_goal(name, target, due)
         flash(f"{name} is set up. Add your first savings to it.")
     return redirect(url_for("goals"))
 
@@ -1397,6 +1460,7 @@ def csv_file(filename, header, rows):
 # even when it was started with "python3 app.py".
 sys.modules.setdefault("app", sys.modules[__name__])
 import account_pages  # noqa: E402, F401
+import ai_pages  # noqa: E402, F401
 import assistant_pages  # noqa: E402, F401
 import currency_pages  # noqa: E402, F401
 import data_pages  # noqa: E402, F401
@@ -1405,9 +1469,13 @@ import money_pages as money  # noqa: E402
 import pocket_pages  # noqa: E402, F401
 import reminder_pages  # noqa: E402
 import score_pages  # noqa: E402, F401
+import scams  # noqa: E402, F401
 import security_pages  # noqa: E402, F401
 import settings_pages  # noqa: E402, F401
+import smart  # noqa: E402, F401
+import story  # noqa: E402, F401
 import transfer_pages  # noqa: E402, F401
+import tutorials  # noqa: E402, F401
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001)

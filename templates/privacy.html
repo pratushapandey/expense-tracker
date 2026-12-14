@@ -98,7 +98,7 @@
             <li><strong>Our email provider</strong>, currently Google (Gmail), which delivers our emails. It receives your email address and what the email says: for example, your name, a sign-in code, or the amount and description in a transaction alert.</li>
             <li><strong>Other service providers</strong> that host the service for us, who may use the data only to provide it.</li>
             <li><strong>People in your groups</strong>, who can see the group's people, costs and who paid.</li>
-            <li><strong>Anthropic</strong>, only if you turn on the money assistant.</li>
+            {% if ai_outside() %}<li><strong>Anthropic</strong>, only if you turn on the money assistant.</li>{% endif %}
             <li><strong>Professional advisers and auditors</strong>, where needed for our business.</li>
             <li><strong>Authorities</strong>, where the law requires it or to investigate fraud.</li>
             <li><strong>A new owner</strong>, if our business is sold or merged, subject to this policy.</li>
@@ -110,8 +110,21 @@
         <p>Third parties, including Google and your UPI app, handle data under their own privacy policies. Please read those policies to understand their practices.</p>
 
         <h2 id="assistant">9. Money Assistant</h2>
-        <p>Where the money assistant is offered, it stays off until you agree to it. When you ask a question, we send it to Anthropic, which runs the Claude AI model, with a summary of your money: your last 90 days of expenses and their notes, income totals, balances, limits, bills, net worth and goals. We leave out your name, email, card digits and payment locations, but notes you wrote may name people. If you scan a receipt, we send its photo.</p>
-        <p>We don't save your questions, the answers or the photos. Anthropic handles what it receives under its own terms and may process it outside India. Turn the assistant off on its page to stop this.</p>
+        <p>Before you sign in, the chat only explains how Cashlume works, and we don't save those questions. Answering from your records stays off until you agree to it in the chat. It reads what you've logged to answer your questions, and it can prepare changes, such as a bill or a budget, that you approve or refuse. It can't make payments, and it only ever uses your own records.</p>
+        {% if ai_outside() %}
+        <p>Cashlume answers most questions by itself. When it can't, we send your question, the last few messages, things you asked it to remember and the figures it looked up to Anthropic, which runs the Claude AI model. If you attach or scan a receipt, we send its photo. We leave out your name, email, card digits and payment locations, but notes you wrote may name people. Anthropic handles what it receives under its own terms and may process it outside India.</p>
+        {% else %}
+        <p>On this site, the assistant runs on our own server. We don't send your questions, records or receipt photos to an AI company.</p>
+        {% endif %}
+        {% if config.AI_SETTINGS.web %}
+        <p>For general questions that aren't about your money, our server may look up a few words from your question on Wikipedia or Wikivoyage, or a place name on open-meteo.com for the weather. They receive those words from our server, without your name, account or records.</p>
+        {% endif %}
+        <p>The assistant's chats are deleted after 30 minutes without a message. We keep your Money AI Team plans, what you asked it to remember and reminders made there until you delete them. A plan you haven't used for {{ config.AI_SETTINGS.keep_days }} days is deleted automatically. We keep a list of what the assistant did for 180 days. Files and photos you attach are read and not saved. We block passwords, PINs, OTPs and card numbers that we recognise from being saved, but please don't type them.</p>
+        <p>If you speak, our own server turns the recording into text and doesn't keep the sound. If you attach a document such as a loan agreement, we keep its text only with that chat and delete them together.{% if ai_outside() %} The parts that fit your question are sent to Anthropic.{% endif %} If you rate an answer, we keep the rating for 180 days. We keep the question and answer with it only if you press Share.</p>
+        <p>Messages you paste into Scam checker aren't saved. They're checked by fixed rules, and sometimes by an AI model on our own server.</p>
+        <p>Cashlume remembers which category you chose for a name, so it can suggest it next time. This works without the assistant, and it's deleted with your account.</p>
+        <p>Once you turn the assistant on, Autopilot can also read your records on a schedule. "Watch my money" starts switched on, and the other jobs run only if you switch them on. These jobs use our own calculations and send nothing to an AI company. You can turn each one off on the Autopilot page.</p>
+        <p>You can turn the assistant off, or delete everything it kept, on the Money AI Team page. Deleting your account deletes it all too.</p>
 
         <h2 id="data-storage">10. Data Storage</h2>
         <p>Your account details and expenses are stored in the Cashlume database. Some of our service providers may process data outside India. Where they do, we follow the legal requirements for such transfers.</p>
@@ -122,7 +135,8 @@
             <li>Signed-in devices: removed after 30 days without use, or when you sign them out.</li>
             <li>Groups: if you delete your account, your name and shared costs stay in groups that other people still use, so their balances stay right.</li>
             <li>Feedback: if you delete your account, we keep the rating and message but remove the link to you.</li>
-            <li>Support messages and technical logs: for as long as needed to resolve issues and keep the service secure.</li>
+            <li>Support messages: for as long as needed to resolve issues.</li>
+            <li>Step logs: 30 days. They show which pages and tools an account used, by number. They leave out your name, email, amounts, notes, questions and passwords.</li>
         </ul>
 
         <h2 id="security">11. Security</h2>

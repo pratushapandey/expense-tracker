@@ -1,0 +1,2 @@
+# Optional: the microphone button in the chats. Then run: flask get-speech-model (about 550 MB)
+pywhispercpp==1.5.1

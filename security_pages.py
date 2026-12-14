@@ -69,7 +69,7 @@ def security():
         link=f"otpauth://totp/Cashlume:{quote(g.user['email'])}?secret={g.user['totp_next']}&issuer=Cashlume" if g.user["totp_next"] else None,
         email_pending=db.execute("SELECT 1 FROM email_codes WHERE user_id = ? AND purpose = 'setup' AND at > ?",
                                  (g.user["id"], int(time.time()) - CODE_MINUTES * 60)).fetchone() and not g.user["two_email"],
-        ways=ways(g.user), email_always=email_ready() and not g.user["totp"], can_email=can_email(), codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
+        ways=ways(g.user), can_email=can_email(), codes_left=db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", mine).fetchone()[0],
         passkeys=db.execute("SELECT * FROM passkeys WHERE user_id = ? ORDER BY added", mine).fetchall(),
         devices=[{**dict(row), "here": row["token_hash"] == device_hash(session["device"])}
                  for row in db.execute("SELECT * FROM devices WHERE user_id = ? ORDER BY seen DESC", mine)],
@@ -90,8 +90,8 @@ def email_ready():
 
 
 def ways(row):
-    """This person's second steps. Once the site can send email, everyone without an authenticator app gets an emailed code."""
-    email = row["two_email"] or (email_ready() and not row["totp"])
+    """This person's second steps. Once the site can send email, everyone without an authenticator app gets an emailed code, unless they turned that off."""
+    email = not row["email_off"] and (row["two_email"] or (email_ready() and not row["totp"]))
     return [way for way, on in (("app", row["totp"]), ("email", email), ("tap", row["two_tap"])) if on]
 
 
@@ -150,8 +150,11 @@ def turned_on(what, message):
     flash(f"{message} Save your recovery codes now." if new else message)
 
 
-def turn_off(user, way):
+def turn_off(user, way, chosen=False):
+    """chosen: the person asked for it. Without that, as when their email address changes, emailed codes can still start by themselves."""
     with get_db() as db:
+        if way == "email" and chosen:
+            db.execute("UPDATE users SET email_off = 1 WHERE id = ?", (user["id"],))
         if way == "app":
             db.execute("UPDATE users SET totp = NULL, totp_next = NULL WHERE id = ?", (user["id"],))
         else:
@@ -203,7 +206,7 @@ def turn_on_email_codes():
         flash("Too many tries. Wait 15 minutes.", "error")
     elif use_email_code(g.user["id"], "setup", session["device"], request.form.get("code", "")):
         with get_db() as db:
-            db.execute("UPDATE users SET two_email = 1 WHERE id = ?", (g.user["id"],))
+            db.execute("UPDATE users SET two_email = 1, email_off = 0 WHERE id = ?", (g.user["id"],))
         turned_on("email codes", "Email codes are on.")
     else:
         count_attempt(key)
@@ -228,10 +231,13 @@ def turn_on_tap():
 def turn_off_two_step():
     way = request.form.get("way", "app")
     if way in ways(g.user) and confirmed():
-        turn_off(g.user, way)
+        turn_off(g.user, way, chosen=True)
         record(g.user["id"], "Turned off " + {"app": "authenticator app codes", "email": "email codes", "tap": "tap the number"}[way])
         left = ways(get_db().execute("SELECT * FROM users WHERE id = ?", (g.user["id"],)).fetchone())
         flash("That step is off. Your other steps still work." if left else "Two-step sign-in is off.")
+        if way == "email":  # so they notice if it wasn't them
+            mailer.send(app, g.user["email"], "Email codes are off", f"Hi {g.user['name']},\n\nSign-in codes by email were just turned off for your Cashlume account. "
+                        f"You can turn them on again here: {app.config['SITE_URL']}{url_for('security')}\n\nIf this wasn't you, reset your password now: {app.config['SITE_URL']}{url_for('forgot_password')}\n\nCashlume\n")
     return redirect(url_for("security", _anchor="two-step"))
 
 

@@ -8,6 +8,8 @@ from email.message import EmailMessage
 
 import certifi
 
+import steps
+
 
 def connect(config):
     """A signed-in connection to the mail server."""
@@ -72,6 +74,7 @@ def send(app, to, subject, body, wait=False):
         try:
             with connect(config) as server:
                 server.send_message(message)
+            steps.write("email", "Sent")
             return True
         except (OSError, smtplib.SMTPException):
             app.logger.exception("Could not send an email")

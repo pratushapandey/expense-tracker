@@ -47,7 +47,7 @@
     <section class="panel" id="settings">
         <h2>Settings</h2>
         <h3 id="language-title">Language</h3>
-        <form method="POST" action="{{ url_for('set_language') }}" class="lang-cards" translate="no" aria-label="Language">{{ csrf_field() }}{% for code, name in languages.items() %}<button name="lang" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</button>{% endfor %}</form>
+        <form method="POST" action="{{ url_for('set_language') }}" class="one-line lang-pick">{{ csrf_field() }}<label class="field"><span class="sr-only">Language</span><select name="lang" translate="no">{% for code, name in languages.items() %}<option value="{{ code }}" lang="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label><button class="button button-light">Save</button></form>
         <ul class="rows settings-links">
             <li><a href="{{ url_for('security') }}"><b>Security</b><small>Fingerprint or face sign-in, two-step codes, signed-in devices and account freeze.</small></a></li>
             <li><button type="button" data-cookie-settings><b>Cookies</b><small>Choose what we may keep in your browser</small></button></li>

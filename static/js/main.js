@@ -1,6 +1,5 @@
-// Features menu in the navbar: close it on an outside click, Escape or when focus moves on.
-(() => {
-    const menu = document.getElementById('features-menu');
+// Menus in the navbar: close one on an outside click, Escape or when focus moves on.
+document.querySelectorAll('.nav-menu').forEach(menu => {
     const close = () => { menu.open = false; };
 
     document.addEventListener('click', event => { if (!menu.contains(event.target)) close(); });
@@ -13,8 +12,8 @@
         menu.querySelector('summary').focus();
     });
     // A menu link can lead to a spot on the page that is already open.
-    menu.querySelector('ul').addEventListener('click', event => { if (event.target.closest('a')) close(); });
-})();
+    menu.addEventListener('click', event => { if (event.target.closest('a')) close(); });
+});
 
 // Guests can fill in any form. Submitting one asks them to sign in, and what they typed is
 // kept in this tab so the form is filled in again when they come back.
@@ -88,7 +87,7 @@ const allowsCookies = kind => Boolean(cookieChoice()?.[kind]);
 
     function choose(preferences) {
         try { localStorage.setItem(COOKIE_KEY, JSON.stringify({ version: COOKIE_VERSION, at: Date.now(), preferences })); } catch { /* ask again next time */ }
-        if (!preferences) try { localStorage.removeItem('cashlume.upi-id'); } catch { /* nothing was saved */ }
+        if (!preferences) try { localStorage.removeItem('cashlume.upi-id'); localStorage.removeItem('cashlume.subtitles'); } catch { /* nothing was saved */ }
         card.hidden = true;
         opener?.focus();
         show();

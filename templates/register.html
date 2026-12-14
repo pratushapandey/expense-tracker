@@ -10,7 +10,7 @@
 
         <div class="auth-header">
             <h1 class="auth-title">Create your account</h1>
-            <p class="auth-subtitle">{% if wanted %}Then you'll go straight to <b>{{ features[wanted].name }}</b>{% else %}Start tracking your expenses today{% endif %}</p>
+            <p class="auth-subtitle">{% if wanted %}Then you'll go straight to <b>{{ (features.get(wanted) or ai_pages[wanted]).name }}</b>{% else %}Start tracking your expenses today{% endif %}</p>
         </div>
 
         <div class="auth-card">

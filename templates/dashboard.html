@@ -1,10 +1,23 @@
 {% extends "feature.html" %}
 {% import "_ui.html" as ui %}
+{% import "_ai.html" as ai with context %}
 {% block title %}Dashboard — Cashlume{% endblock %}
 
 {% block content %}
 <div class="page">
     <header class="page-head"><h1>{% if user %}Hi {{ user.name.split()[0] }}{% else %}Your money, at a glance{% endif %}</h1></header>
+    {% if ai_menu %}
+    <section class="stage stage-ink ai-band" aria-labelledby="ai-band-title">
+        <div>
+            <h2 id="ai-band-title">Ask Cashlume AI</h2>
+            {{ ai.ask_form('Your question', 'Can I save ₹5,000 a month?' if user else 'How does Autopilot work?', 'Ask', class='ai-go') }}
+        </div>
+        <nav aria-label="Cashlume AI">
+            <a href="{{ url_for('autopilot') }}"><b>Autopilot</b><span>{% if ai_waiting %}{{ ai_waiting }} waiting for your approval{% else %}Let it watch, plan and remind{% endif %}</span></a>
+            <a href="{{ url_for('money_ai_team') }}"><b>Money AI Team</b><span>Say what you want, get a plan</span></a>
+        </nav>
+    </section>
+    {% endif %}
     <div class="bento">
         <a class="tile tile-ink tile-safe" href="{{ url_for('safe_to_spend') }}">
             {% if summary %}

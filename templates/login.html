@@ -10,7 +10,7 @@
         <div class="auth-header">
             {% if wanted %}
             <h1 class="auth-title">Sign in to continue</h1>
-            <p class="auth-subtitle">You need an account to use <b>{{ features[wanted].name }}</b>. <a href="{{ url_for('register', feature=wanted) }}">Create one free</a> if you're new.</p>
+            <p class="auth-subtitle">You need an account to use <b>{{ (features.get(wanted) or ai_pages[wanted]).name }}</b>. <a href="{{ url_for('register', feature=wanted) }}">Create one free</a> if you're new.</p>
             {% else %}
             <h1 class="auth-title">Welcome back</h1>
             <p class="auth-subtitle">Sign in to your Cashlume account</p>

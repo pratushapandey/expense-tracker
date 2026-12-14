@@ -1,0 +1,7 @@
+{% macro tabs() %}
+<nav class="ai-tabs" aria-label="Cashlume AI">{% for item in ai_menu.values() %}<a href="{{ url_for(item.page) }}"{% if request.endpoint == item.page %} aria-current="page"{% endif %}>{{ item.name }}</a>{% endfor %}</nav>
+{% endmacro %}
+{# Opens the chat with a question. bot.js sends it. #}
+{% macro ask_form(label, placeholder, button, class='') %}
+<form action="{{ url_for('dashboard') }}" class="one-line" data-chat novalidate><label class="field"><span class="sr-only">{{ label }}</span><input name="ask" maxlength="1000" autocomplete="off" placeholder="{{ placeholder }}"></label><button class="button {{ class }}">{{ button }}</button></form>
+{% endmacro %}

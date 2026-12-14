@@ -7,6 +7,7 @@ services:
     plan: starter
     region: singapore
     buildCommand: pip install -r requirements.txt
+    healthCheckPath: /healthz
     startCommand: gunicorn app:app --preload --workers 2 --threads 4 --access-logfile - --access-logformat '%(h)s %(m)s %(s)s %(L)ss'
     disk:
       name: data
@@ -32,10 +33,9 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
-      - key: AI_ENABLED
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
+      # A language model doesn't fit on this plan, so the assistant uses fixed wording. See docs/AI.md.
+      - key: AI_PROVIDER
+        value: none
       - key: COMPANY_ADDRESS
         sync: false
       - key: COMPANY_CITY

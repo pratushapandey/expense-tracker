@@ -155,6 +155,143 @@ CREATE TABLE IF NOT EXISTS sign_in_requests (
     state TEXT NOT NULL DEFAULT 'waiting',
     at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_threads (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_threads_by_user ON ai_threads (user_id, at);
+CREATE TABLE IF NOT EXISTS ai_tasks (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    thread_id INTEGER NOT NULL REFERENCES ai_threads(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'running',
+    step TEXT NOT NULL DEFAULT 'Thinking',
+    steps TEXT NOT NULL DEFAULT '[]',
+    error TEXT,
+    at INTEGER NOT NULL,
+    ended INTEGER
+);
+CREATE INDEX IF NOT EXISTS ai_tasks_by_user ON ai_tasks (user_id, at);
+CREATE TABLE IF NOT EXISTS ai_messages (
+    id INTEGER PRIMARY KEY,
+    thread_id INTEGER NOT NULL REFERENCES ai_threads(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER REFERENCES ai_tasks(id) ON DELETE SET NULL,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
+    extra TEXT NOT NULL DEFAULT '{}',
+    at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_messages_by_thread ON ai_messages (thread_id, id);
+CREATE TABLE IF NOT EXISTS learned_categories (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, name)
+);
+CREATE TABLE IF NOT EXISTS ai_ratings (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message_id INTEGER NOT NULL,
+    good INTEGER NOT NULL,
+    reason TEXT,
+    question TEXT,
+    answer TEXT,
+    at INTEGER NOT NULL,
+    UNIQUE (user_id, message_id)
+);
+CREATE TABLE IF NOT EXISTS ai_documents (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    thread_id INTEGER NOT NULL REFERENCES ai_threads(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_document_parts (
+    id INTEGER PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES ai_documents(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    vector BLOB
+);
+CREATE INDEX IF NOT EXISTS ai_document_parts_by_document ON ai_document_parts (document_id);
+CREATE TABLE IF NOT EXISTS ai_knowledge (
+    key TEXT NOT NULL,
+    model TEXT NOT NULL,
+    vector BLOB NOT NULL,
+    PRIMARY KEY (key, model)
+);
+
+CREATE TABLE IF NOT EXISTS ai_memories (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    vector BLOB,
+    vector_model TEXT,
+    at INTEGER NOT NULL,
+    UNIQUE (user_id, text)
+);
+CREATE TABLE IF NOT EXISTS ai_approvals (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER REFERENCES ai_tasks(id) ON DELETE SET NULL,
+    agent TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    args TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    same TEXT NOT NULL,
+    seal TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting',
+    result TEXT,
+    at INTEGER NOT NULL,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_approvals_by_user ON ai_approvals (user_id, at);
+CREATE TABLE IF NOT EXISTS ai_tool_calls (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER,
+    agent TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    args TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    ms INTEGER NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_events (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    task_id INTEGER,
+    kind TEXT NOT NULL,
+    agent TEXT,
+    what TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_events_by_user ON ai_events (user_id, id);
+CREATE TABLE IF NOT EXISTS ai_automations (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    is_on INTEGER NOT NULL DEFAULT 0,
+    ran TEXT,
+    result TEXT,
+    PRIMARY KEY (user_id, kind)
+);
+CREATE TABLE IF NOT EXISTS ai_notifications (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    text TEXT NOT NULL,
+    day TEXT NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0,
+    at INTEGER NOT NULL,
+    UNIQUE (user_id, key)
+);
 CREATE TABLE IF NOT EXISTS recovery_codes (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     hash TEXT NOT NULL
@@ -290,6 +427,7 @@ def init_db():
     db.executescript(SCHEMA)
     # Add columns that older databases don't have yet.
     for table, column, kind in (
+            ("ai_threads", "kind", "TEXT NOT NULL DEFAULT 'chat'"), ("ai_threads", "facts", "TEXT NOT NULL DEFAULT '{}'"),
             ("users", "google_id", "TEXT"), ("expenses", "tags", "TEXT NOT NULL DEFAULT ''"),
             ("users", "balance", "INTEGER"), ("users", "balance_date", "TEXT"),
             ("users", "totp", "TEXT"), ("users", "totp_next", "TEXT"), ("users", "totp_step", "INTEGER NOT NULL DEFAULT 0"),
@@ -299,6 +437,7 @@ def init_db():
             ("users", "remind_bills", "INTEGER NOT NULL DEFAULT 0"), ("users", "remind_low", "INTEGER"),
             ("users", "ai_ok", "INTEGER NOT NULL DEFAULT 0"), ("users", "phone", "TEXT"), ("users", "country", "TEXT"),
             ("users", "two_email", "INTEGER NOT NULL DEFAULT 0"), ("users", "two_tap", "INTEGER NOT NULL DEFAULT 0"), ("users", "lang", "TEXT"),
+            ("users", "email_off", "INTEGER NOT NULL DEFAULT 0"),  # they chose not to get a code by email at sign-in
             ("users", "alert_over", "INTEGER DEFAULT 50000"),
             ("expenses", "account_id", "INTEGER REFERENCES holdings(id) ON DELETE SET NULL"),
             ("expenses", "moves_account", "INTEGER NOT NULL DEFAULT 1"), ("expenses", "lat", "REAL"), ("expenses", "lng", "REAL"),
@@ -308,6 +447,8 @@ def init_db():
             ("holdings", "due_day", "INTEGER"), ("holdings", "value_date", "TEXT NOT NULL DEFAULT ''")):
         if column not in [row["name"] for row in db.execute(f"PRAGMA table_info({table})")]:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            if (table, column) == ("ai_threads", "kind"):  # goals given to Money AI Team before it had its own chat
+                db.execute("""UPDATE ai_threads SET kind = 'team' WHERE id IN (SELECT thread_id FROM ai_tasks WHERE steps LIKE '%"team"%')""")
     # Numbers saved before countries were asked for are all Indian.
     db.execute("UPDATE users SET country = 'IN', phone = '+91' || phone WHERE phone NOT LIKE '+%'")
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_by_google ON users (google_id)")

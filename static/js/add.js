@@ -29,16 +29,26 @@
     ['input', 'change', 'restored'].forEach(type => form.addEventListener(type, draw));
     draw();
 
+    // The category for a name they've used before, unless they've already picked one here.
+    let picked = false, wait, latest = 0;
+    const WHY = { yours: 'Same category as last time.', similar: 'Picked from similar expenses you logged.', common: 'Picked from the name. Change it if it\'s wrong.' };
+    form.addEventListener('change', event => { if (event.target.name === 'category') { picked = true; $('category-why').textContent = ''; } });
+    note.addEventListener('input', () => {
+        clearTimeout(wait);
+        if (picked) return;
+        wait = setTimeout(async () => {
+            const round = ++latest, name = note.value.trim();
+            if (name.length < 3) { $('category-why').textContent = ''; return; }
+            try {
+                const { category, why } = await (await fetch('/expenses/category?note=' + encodeURIComponent(name))).json();
+                if (round !== latest || picked) return;
+                if (category) { form.elements.category.value = category; draw(); }
+                $('category-why').textContent = category ? WHY[why] : '';
+            } catch { /* they can pick it themselves */ }
+        }, 350);
+    });
+
     if (!$('scan')) return;
-    // Shrinking the photo first makes it quick to send, and drops the place and time stored inside it.
-    async function shrink(file) {
-        const image = await createImageBitmap(file), scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(image.width * scale);
-        canvas.height = Math.round(image.height * scale);
-        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        return new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.85));
-    }
     $('photo').addEventListener('change', async event => {
         const [file] = event.target.files, status = $('scan-status');
         event.target.value = '';

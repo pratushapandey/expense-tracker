@@ -1,0 +1,106 @@
+/* The conversation, on the assistant page and in the chat button on every page. */
+.chat { display: grid; gap: 0.75rem; }
+.chat > * { max-width: 85%; min-width: 0; padding: 0.85rem 1.15rem; border-radius: 22px; overflow-wrap: anywhere; }
+.chat p { margin: 0; white-space: pre-line; }
+.chat .is-me { justify-self: end; border-bottom-right-radius: 6px; background: var(--accent); color: #fff; }
+.chat .is-it { justify-self: start; border-bottom-left-radius: 6px; background: var(--paper-card); box-shadow: 0 1px 0 var(--border); }
+.chat div.is-it { display: grid; gap: 0.9rem; justify-items: start; }
+.chat .is-problem { background: #fdecea; }
+.ai-working::after { content: '…'; }
+.ai-finding { display: grid; gap: 0.5rem; width: 100%; min-width: 0; }
+.ai-kind { color: var(--ink-muted); font-size: 0.82rem; font-weight: 600; }
+.ai-kind.is-prediction, .ai-kind.is-estimate { color: #8a5a00; }
+.ai-kind.is-suggestion { color: #1c6650; }
+.ai-table { max-width: 100%; overflow-x: auto; }
+.ai-table table { border-collapse: collapse; font-size: 0.95rem; }
+.ai-table th, .ai-table td { padding: 0.45rem 1.1rem 0.45rem 0; border-bottom: 1px solid var(--border-soft); text-align: left; overflow-wrap: normal; }
+.ai-table .is-money { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-table td:first-child { white-space: nowrap; }
+.ai-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; width: 100%; max-width: 460px; }
+.ai-bars li { display: grid; grid-template-columns: 6rem 1fr auto; align-items: center; gap: 0.75rem; font-size: 0.95rem; }
+.ai-bars i { width: var(--size); min-width: 3px; height: 12px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.ai-approval { display: grid; gap: 0.6rem; width: 100%; padding: 1rem 1.15rem; border: 2px solid var(--accent-2); border-radius: 16px; }
+.ai-approval.is-done { border-color: #1c6650; }
+.ai-approval.is-rejected, .ai-approval.is-expired, .ai-approval.is-failed { border-color: var(--border); }
+.ai-approval p:empty { display: none; }
+.ai-plan { display: grid; gap: 0.75rem; width: 100%; }
+.ai-plan.is-choosing .ai-approval .ai-buttons { display: none; }
+.ai-choose { display: grid; gap: 0.7rem; padding: 1.1rem 1.2rem; border-radius: 18px; background: var(--accent-2-light); }
+.ai-choose p:empty { display: none; }
+.ai-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* Chat button */
+.bot { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 80; }
+.bot[hidden], .bot [hidden] { display: none; }
+.bot-button { display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--accent-2); color: var(--ink); box-shadow: 0 0 0 3px #fff, 0 12px 28px -8px rgba(26, 16, 53, 0.55); cursor: pointer; transition: transform 0.2s; }
+.bot-button:hover { transform: scale(1.06); }
+.bot-button svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bot button:focus-visible, .bot a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bot-panel { position: absolute; right: 0; bottom: 76px; display: flex; flex-direction: column; width: min(390px, calc(100vw - 2rem)); height: min(580px, calc(100dvh - 180px)); border-radius: 24px; background: var(--paper); box-shadow: 0 0 0 1px var(--border), 0 28px 70px -16px rgba(26, 16, 53, 0.5); overflow: hidden; }
+.bot-panel header { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.6rem 0.6rem 1.25rem; background: var(--ink); color: #fff; }
+.bot-panel h2 { flex: 1; font-size: 1.05rem; font-weight: 600; }
+.bot-panel header a { padding: 0.6rem 0.3rem; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
+.bot-panel header button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.bot-panel header :focus-visible { outline-color: var(--accent-2); outline-offset: -3px; }
+.bot-talk { flex: 1; min-height: 0; padding: 1.1rem; overflow-y: auto; overscroll-behavior: contain; font-size: 0.95rem; }
+.bot-hello { margin-bottom: 0.9rem; }
+.bot .chat > * { max-width: 94%; padding: 0.7rem 0.95rem; border-radius: 18px; }
+.bot .ai-bars li { grid-template-columns: 5rem 1fr auto; }
+.bot-ideas { display: grid; justify-items: start; gap: 0.5rem; }
+.bot-ideas button { min-height: 44px; padding: 0 1rem; border: 0; border-radius: 99px; background: var(--accent-light); color: var(--accent-dark); font: 500 0.95rem var(--font-body); cursor: pointer; }
+.bot-ideas button:hover { background: #e2d5fb; }
+.bot-panel form { display: flex; gap: 0.5rem; padding: 0.8rem; border-top: 1px solid var(--border); background: var(--paper-card); }
+.bot-panel input[name="question"] { flex: 1; min-width: 0; min-height: 46px; padding: 0 1rem; border: 1px solid var(--border); border-radius: 99px; background: #fff; color: var(--ink); font: 400 1rem var(--font-body); }
+.bot-panel input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bot-panel form button, .bot .button { min-height: 44px; padding: 0 1.2rem; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 600 0.95rem var(--font-body); cursor: pointer; }
+.bot .button-light { background: var(--accent-light); color: var(--accent-dark); }
+.bot button:disabled { opacity: 0.55; }
+.bot-panel header button { width: auto; min-width: 44px; padding: 0 0.6rem; }
+#bot-new { font: 500 0.9rem var(--font-body); text-decoration: underline; text-underline-offset: 3px; }
+.bot-button { position: relative; }
+.bot-button i { position: absolute; top: 2px; right: 2px; width: 15px; height: 15px; border: 2px solid #fff; border-radius: 50%; background: var(--danger); }
+.bot-agree { margin-bottom: 1rem; padding: 0.9rem 1rem; border-radius: 16px; background: var(--accent-2-light); }
+.bot-agree summary { font-weight: 600; cursor: pointer; }
+.bot-agree p { margin-top: 0.7rem; }
+.bot-agree form { padding: 0.9rem 0 0; border: 0; background: none; }
+.bot .ai-notices { margin-bottom: 1rem; padding: 0.9rem 1rem; border-radius: 16px; background: var(--accent-2-light); }
+.ai-notices h3 { font-size: 1rem; font-weight: 600; }
+.ai-notices ul { margin: 0.4rem 0 0.7rem; padding: 0; list-style: none; }
+.ai-notices li { margin: 0.4rem 0; }
+.bot-tools { display: flex; gap: 0.5rem; padding: 0.6rem 0.8rem 0; border-top: 1px solid var(--border); background: var(--paper-card); }
+.bot-tools + form { border: 0; }
+.bot-attach, .bot-tools select { display: inline-flex; align-items: center; min-height: 40px; padding: 0 0.9rem; border: 1px solid var(--border); border-radius: 99px; background: #fff; color: var(--ink); font: 500 0.9rem var(--font-body); cursor: pointer; }
+.bot-attach:focus-within, .bot-tools select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bot-note { padding: 0 1rem 0.7rem; background: var(--paper-card); color: var(--ink-muted); font-size: 0.8rem; text-align: center; }
+.bot .chat .ai-links { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.bot a.button { display: inline-flex; align-items: center; text-decoration: none; }
+.bot .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) {
+    .bot { right: 1rem; bottom: 1rem; }
+    .bot-button { width: 54px; height: 54px; }
+    .bot-panel { bottom: 68px; height: min(580px, calc(100dvh - 150px)); }
+}
+@media print { .bot { display: none; } }
+
+/* Lists and steps keep their lines. */
+.chat .is-it p { white-space: pre-wrap; }
+
+/* Under an answer, quoted lines and the microphone */
+.ai-after { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; width: 100%; margin: -0.3rem 0 -0.35rem -0.5rem; }
+.ai-after > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-muted); cursor: pointer; }
+.ai-after > button:hover { background: var(--accent-light); color: var(--accent-dark); }
+.ai-after > button[aria-pressed="true"], .ai-after > button.is-on { background: var(--accent-light); color: var(--accent-dark); }
+.ai-after button:focus-visible, .mic:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ai-after svg, .mic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ai-after p { flex: 1 1 8rem; margin-left: 0.4rem; color: var(--ink-muted); font-size: 0.9rem; }
+.ai-after p:empty { display: none; }
+.ai-why { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; padding: 0.5rem; }
+.ai-quote { padding: 0.8rem 1rem; border-radius: 14px; background: var(--accent-light); }
+.ai-quote small { color: var(--accent-dark); font-weight: 600; }
+.mic { display: grid; flex: none; place-items: center; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--accent-light); color: var(--accent-dark); cursor: pointer; }
+.mic[hidden] { display: none; }
+.bot-panel form .mic { padding: 0; background: var(--accent-light); color: var(--accent-dark); }
+.mic.is-on, .bot-panel form .mic.is-on { background: #c0392b; color: #fff; animation: mic 1.4s ease-in-out infinite; }
+@keyframes mic { 50% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0.22); } }
+@media (prefers-reduced-motion: reduce) { .mic.is-on { animation: none; } }
+.team-heard { padding: 0 1rem 0.7rem; color: var(--ink-muted); font-size: 0.9rem; }

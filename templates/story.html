@@ -1,0 +1,22 @@
+{% extends "feature.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Monthly story — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    <section class="stage stage-ink story">
+        <h1>{{ story.first.strftime('%B %Y') }}</h1>
+        <div class="story-lines">{% for line in story.lines %}<p>{{ line }}</p>{% endfor %}</div>
+        <nav class="story-nav" aria-label="Months"><a href="{{ url_for('monthly_story', month=story.before.strftime('%Y-%m')) }}">Month before</a>{% if following %}<a href="{{ url_for('monthly_story', month=following.strftime('%Y-%m')) }}">Month after</a>{% endif %}</nav>
+    </section>
+    {% if not user %}<p class="sample">Sample data, so you can see how it works.</p>{% endif %}
+    <section class="stage stage-lilac story-try"><h2>One thing to try</h2><p>{{ story.try[0] }}</p><a class="button" href="{{ url_for(story.try[1]) }}">{{ story.try[2] }}</a></section>
+    {% if story.rows %}
+    <section class="panel">
+        <h2>What changed</h2>
+        <div class="story-scroll" tabindex="0"><table class="story-table"><thead><tr><th scope="col">Category</th><th scope="col">{{ story.before.strftime('%B') }}{% if story.partial %}<small> to this day</small>{% endif %}</th><th scope="col">{{ story.first.strftime('%B') }}</th><th scope="col">Change</th></tr></thead>
+            <tbody>{% for name, was, now in story.rows %}<tr><th scope="row">{{ name }}</th><td>{{ was | rupees }}</td><td>{{ now | rupees }}</td><td>{% if now == was %}No change{% else %}{{ '+' if now > was else '−' }}{{ (now - was) | abs | rupees }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% endif %}
+    <p class="ahead-hint">Worked out from what you've logged. No AI model writes these figures.</p>
+</div>
+{% endblock %}

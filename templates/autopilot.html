@@ -1,0 +1,38 @@
+{% extends "feature.html" %}
+{% import "_ai.html" as ai with context %}
+{% block title %}Autopilot — Cashlume{% endblock %}
+{% block content %}
+<div class="page">
+    {{ ai.tabs() }}
+    <section class="stage stage-ink">
+        <h1>Jobs that run by themselves</h1>
+        <p class="ai-lead">Switch on a job and it runs by itself. If it wants to change something, it waits for you to approve it.</p>
+    </section>
+    {% if not ai_agreed(user) %}
+    <section class="panel"><h2>Turn on the assistant first</h2><p>These jobs read what you've logged, so you need to agree once.</p><button type="button" class="button" data-open-chat>See what you agree to</button></section>
+    {% endif %}
+    {% if waiting %}
+    <section class="panel" aria-labelledby="waiting-title"><h2 id="waiting-title">Waiting for you</h2>{{ csrf_field() }}<div id="waiting" data-items="{{ waiting | tojson | forceescape }}"></div></section>
+    {% endif %}
+    <div class="ai-jobs">
+        {% for job in jobs %}
+        <article class="panel{% if job.on %} is-on{% endif %}">
+            <h2>{{ job.name }}</h2>
+            <p>{{ job.does }}</p>
+            <small>{{ job.when }}</small>
+            {% if job.on and job.result %}<p class="ai-result">{{ job.result }}</p><small>Last run {{ job.ran | short_date }}. Next {{ job.next | short_date }}.</small>{% endif %}
+            <div class="ai-buttons">
+                <form method="POST" action="{{ url_for('switch_automation') }}" id="switch-{{ job.kind }}">{{ csrf_field() }}<input type="hidden" name="kind" value="{{ job.kind }}"><input type="hidden" name="on" value="{{ 'no' if job.on else 'yes' }}"><button class="button{% if job.on %} button-light{% endif %}" aria-label="{{ 'Turn off' if job.on else 'Turn on' }}: {{ job.name }}">{{ 'Turn off' if job.on else 'Turn on' }}</button></form>
+                {% if job.on %}<form method="POST" action="{{ url_for('run_automation') }}">{{ csrf_field() }}<input type="hidden" name="kind" value="{{ job.kind }}"><button class="button button-light" aria-label="Run now: {{ job.name }}">Run now</button></form>{% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    <section class="stage stage-lilac">
+        <h2>Have a goal instead?</h2>
+        <p class="page-head">Autopilot repeats jobs on time. To save up, buy something or spend less, tell Money AI Team what you want and it makes the plan.</p>
+        <a class="button" href="{{ url_for('money_ai_team') }}">Plan a goal</a>
+    </section>
+    <p class="ahead-hint">These jobs use Cashlume's own sums, so they use no AI tokens. Messages show in the chat.</p>
+</div>
+{% endblock %}

@@ -30,15 +30,15 @@ Run `flask --app app feedback` to see what people sent from the Feedback page.
 
 English is written in the pages. Hindi and Bengali are in `static/js/lang-hi.js` and `static/js/lang-bn.js`, and `static/js/i18n.js` explains the format. If you change an English phrase, change it in both files too, or it will show in English. Ask a fluent speaker to read both before you open the site.
 
+Other languages are translated on this computer with `ollama pull translategemma:4b` and `.venv/bin/python tools/translate.py`. It takes 10 to 15 minutes a language, fills in only what's missing, and can be stopped and started again. A language joins the menu when it's finished.
+
 ## Money assistant and receipt scanning
 
-These use Claude, Anthropic's AI model, and are charged by use. They stay hidden until you turn them on.
+For the microphone in the chats, run `.venv/bin/pip install -r requirements-voice.txt`, then `.venv/bin/flask get-speech-model`. It downloads about 550 MB. Without it, the button isn't shown.
 
-1. Create an account at https://platform.claude.com and add credit. Set a monthly spend limit there too.
-2. On your own computer, install Anthropic's `ant` tool and run `ant auth login`, or create an API key and put it in `.env` as `ANTHROPIC_API_KEY`. A hosted site needs the key.
-3. Set `AI_ENABLED=yes` and restart.
+The assistant is on, and works without any setup using fixed wording. Nothing is sent to another company. Each person has to agree on the assistant page first.
 
-Each person has to agree on the assistant page before anything is sent, and is limited to 20 requests an hour. The model is set by `MODEL` in `assistant_pages.py`.
+For freer answers and receipt photos, run a model on this computer with [Ollama](https://ollama.com): see "Running a local model" in `docs/AI.md`. To use Claude instead, a paid outside service, set `AI_PROVIDER=anthropic` in `.env` and add a key. To hide the assistant, set `AI_ENABLED=no`.
 
 ## Exchange rates
 

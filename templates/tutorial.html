@@ -1,0 +1,22 @@
+{% extends "feature.html" %}
+{% from "_video.html" import subtitle_track, subtitle_button with context %}
+{% block title %}{{ item.name }} tutorial — Cashlume{% endblock %}
+{% block content %}
+<div class="page tutorial">
+    <a class="text-link" href="{{ url_for('tutorials') }}">All tutorials</a>
+    <h1>{{ item.name }}</h1>
+    {% if timing %}
+    <video controls playsinline preload="metadata" width="1280" height="720" poster="{{ url_for('static', filename='video/tutorials/' ~ slug ~ '.jpg') }}">
+        <source src="{{ url_for('static', filename='video/tutorials/' ~ slug ~ '.mp4') }}" type="video/mp4">
+        {{ subtitle_track(slug) }}
+        Your browser can't play this video.
+    </video>
+    <div class="video-bar">{{ subtitle_button() }}</div>
+    <p class="ahead-hint">The video uses sample data.</p>
+    {% endif %}
+    <section class="panel"><h2>Step by step</h2><ol class="tutorial-steps">{% for step in steps %}<li>{{ step }}</li>{% endfor %}</ol></section>
+    <p class="ai-buttons">{% if item.page %}<a class="button" href="{{ url_for(item.page) }}">Try it now</a>{% else %}<button type="button" class="button" data-open-chat>Try it now</button>{% endif %}
+        <a class="button button-light" href="{{ url_for('tutorial', slug=following) }}">Next tutorial</a></p>
+</div>
+{% endblock %}
+{% block page_script %}<script src="{{ url_for('static', filename='js/video.js') }}"></script>{% endblock %}
