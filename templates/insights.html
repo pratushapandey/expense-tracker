@@ -44,6 +44,18 @@
         </section>
     </div>
 
+    {% if learned and (learned.names.tests >= 10 or learned.forecast.tests) %}
+    <section class="panel" id="learned">
+        <h2>What Cashlume has learned</h2>
+        <p>It learns only from your own records, and checks itself on your past before you rely on it.</p>
+        <ul class="rows">
+            {% if learned.names.tests >= 10 %}<li><div><b>Choosing categories</b><small>Guessing your past expenses in order, it got {{ learned.names.right }} of {{ learned.names.tests }} right.{% if learned.names.new %} For names it had never seen: {{ learned.names.new_right }} of {{ learned.names.new }}.{% endif %}</small></div><strong>{{ learned.names.right * 100 // learned.names.tests }}%</strong></li>{% endif %}
+            {% if learned.forecast.tests %}{% set f = learned.forecast %}<li><div><b>Expecting the days ahead</b><small>{{ {'average': 'Your daily average works best for you.', 'weekday': 'You spend differently on different days of the week, so it uses that.', 'recent': 'Your spending has changed lately, so newer days count for more.'}[f.way] }}</small><br><small>Tested on {{ f.tests }} past stretches of five days. It was off by about {{ (f.off[f.way] // 100 * 100) | rupees }}, when you usually spend {{ (f.usual // 100 * 100) | rupees }}.</small></div></li>{% endif %}
+        </ul>
+        <p class="ahead-hint">Change a category when it's wrong, and it learns from that.</p>
+    </section>
+    {% endif %}
+
     <section class="stage stage-lilac challenge" id="challenge">
         <div>
             <h2>No-spend challenge</h2>

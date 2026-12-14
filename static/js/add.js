@@ -31,7 +31,7 @@
 
     // The category for a name they've used before, unless they've already picked one here.
     let picked = false, wait, latest = 0;
-    const WHY = { yours: 'Same category as last time.', similar: 'Picked from similar expenses you logged.', common: 'Picked from the name. Change it if it\'s wrong.' };
+    const WHY = { yours: 'Same category as last time.', similar: 'Picked from similar expenses you logged.', common: 'Picked from the name. Change it if it\'s wrong.', learned: 'A guess, learned from similar names. Change it if it\'s wrong.' };
     form.addEventListener('change', event => { if (event.target.name === 'category') { picked = true; $('category-why').textContent = ''; } });
     note.addEventListener('input', () => {
         clearTimeout(wait);

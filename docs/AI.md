@@ -210,3 +210,15 @@ Code works out every figure here. No model is used, except to read a receipt pho
 `flask ai-quality` asks the 150 questions in `ai/quality.txt`, in nine languages and in Hindi typed in English letters, and lists wrong answers and what got worse since the last run. It takes about 4 minutes with `gemma3:4b`. Run it after changing a pattern, a prompt or a model. `--only hindi,tax` picks groups, and `--no-model` takes seconds.
 
 It uses made-up records in a temporary folder. It checks fixed wording, tools and refusals, not whether a model's general answer is true. A few questions about "this month" can fail in the first days of a month, when the demo has little to show.
+
+## Machine learning
+
+`learning.py` holds three small models in plain Python, so they also run on free hosts. They train on the spot from the signed-in person's own records. No model file is stored, and nothing is learned across people.
+
+- **Categories:** naive Bayes on three-letter groups. `smart.guess` asks it last, after the person's own choices, similar names and common shops. It answers only when at least half the letter groups are familiar and it's 80% sure, so it stays quiet for most unknown names.
+- **Days ahead:** `best_way` hides five days at a time from the past and lets three ways predict them. Five, not seven, because busy weekends and quiet weekdays cancel out over a whole week. The plain average stays unless another way is at least 5% closer. The Health score page, `get_month_end_prediction` and early warnings all use the winner. The 30-day forecast still uses the plain average.
+- **Unusual payments:** a robust distance on a log scale, added to the older "three times the usual" rule.
+
+`flask ml-report` measures them on made-up data, and the Health score page shows each person their own results. The names in `ml_report.py` weren't used to choose settings. Write new ones if you tune against them.
+
+Limits: the spending in the report is simulated, so real results will differ. The forecast needs about seven weeks of records before it tests itself.

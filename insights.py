@@ -3,6 +3,8 @@
 from datetime import date, timedelta
 from statistics import median
 
+import learning
+
 
 def share(value, best, worst):
     """1 at `best` or beyond, 0 at `worst` or beyond, and a straight line between."""
@@ -51,7 +53,7 @@ def everyday(rows, skip):
 
 
 def unusual(rows, today):
-    """Recent expenses at least three times what is typical for their category."""
+    """Recent expenses at least three times what is typical for their category, or far outside how much it usually varies."""
     recent, since = (today - timedelta(days=30)).isoformat(), (today - timedelta(days=210)).isoformat()
     found = []
     for row in rows:
@@ -61,13 +63,14 @@ def unusual(rows, today):
         if len(before) < 5:
             continue
         typical = int(median(before))
-        if row["amount"] >= 3 * typical and row["amount"] - typical >= 50000:
+        far = row["amount"] >= 3 * typical or row["amount"] >= 1.5 * typical and learning.odd_amount(row["amount"], before)
+        if far and row["amount"] - typical >= 50000:
             found.append({**row, "typical": typical, "times": round(row["amount"] / typical)})
     return sorted(found, key=lambda row: row["amount"], reverse=True)[:5]
 
 
-def predict_categories(rows, month_rows, today, last):
-    """Month-end spending by category: what is spent so far plus the usual daily amount for the days left."""
+def predict_categories(rows, month_rows, today, last, way=None):
+    """Month-end spending by category: what is spent so far plus what's usual for the days left. "way" is how learning.best_way says to expect it."""
     past = [row for row in rows if row["date"] < today.isoformat()]
     if not past:
         return []
@@ -78,8 +81,13 @@ def predict_categories(rows, month_rows, today, last):
     for row in past:
         if row["date"] >= first.isoformat():
             found.setdefault(row["category"], [0, 0])[1] += row["amount"]
-    result = [{"category": name, "spent": spent, "total": (spent + usual * (last - today).days // days) // 100 * 100}
-              for name, (spent, usual) in found.items()]
+    way = way or learning.best_way(rows, today)["way"]
+
+    def rest(name, usual):
+        if way == "average":
+            return usual * (last - today).days // days
+        return int(learning.expected([row for row in past if row["category"] == name], first, today, last, way))
+    result = [{"category": name, "spent": spent, "total": (spent + rest(name, usual)) // 100 * 100} for name, (spent, usual) in found.items()]
     return sorted(result, key=lambda item: item["total"], reverse=True)
 
 

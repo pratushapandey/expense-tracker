@@ -2401,5 +2401,17 @@ window.PHRASES = {
     "Yearly NPS statement.": "NPS-এর বার্ষিক বিবরণ।",
     "Stamped receipt with the charity's 80G number.": "প্রতিষ্ঠানের 80G নম্বর সহ সিলমোহর দেওয়া রসিদ।",
     "Premium receipt, passbook or fund statement. For fees, the receipt showing tuition apart.": "প্রিমিয়ামের রসিদ, পাসবই বা ফান্ডের বিবরণ। ফি-এর জন্য, টিউশন আলাদা দেখানো রসিদ।",
-    "Summarise {*} to share": "শেয়ার করার জন্য {}-এর সারাংশ"
+    "Summarise {*} to share": "শেয়ার করার জন্য {}-এর সারাংশ",
+    "A guess, learned from similar names. Change it if it's wrong.": "মিলে যাওয়া নাম থেকে শিখে করা অনুমান। ভুল হলে বদলে দিন।",
+    "What Cashlume has learned": "Cashlume যা শিখেছে",
+    "It learns only from your own records, and checks itself on your past before you rely on it.": "এটি শুধু আপনার নিজের রেকর্ড থেকে শেখে, আর আপনি ভরসা করার আগে আপনার পুরোনো রেকর্ডে নিজেকে যাচাই করে।",
+    "Choosing categories": "বিভাগ বাছাই",
+    "Guessing your past expenses in order, it got {} of {} right.": "আপনার পুরোনো খরচ ক্রমানুসারে অনুমান করে {2}টির মধ্যে {1}টি ঠিক হয়েছে।",
+    "Guessing your past expenses in order, it got {} of {} right. For names it had never seen: {} of {}.": "আপনার পুরোনো খরচ ক্রমানুসারে অনুমান করে {2}টির মধ্যে {1}টি ঠিক হয়েছে। আগে না দেখা নামের ক্ষেত্রে: {4}টির মধ্যে {3}টি।",
+    "Expecting the days ahead": "সামনের দিনের অনুমান",
+    "Your daily average works best for you.": "আপনার ক্ষেত্রে দৈনিক গড় সবচেয়ে ভালো কাজ করে।",
+    "You spend differently on different days of the week, so it uses that.": "আপনি সপ্তাহের আলাদা দিনে আলাদা খরচ করেন, তাই এটি সেটাই ব্যবহার করে।",
+    "Your spending has changed lately, so newer days count for more.": "সম্প্রতি আপনার খরচ বদলেছে, তাই নতুন দিনগুলো বেশি গুরুত্ব পায়।",
+    "Tested on {} past stretches of five days. It was off by about {}, when you usually spend {}.": "পাঁচ দিনের {1}টি পুরোনো অংশে যাচাই করা হয়েছে। গড়ে {2} তফাত ছিল, যেখানে আপনি সাধারণত {3} খরচ করেন।",
+    "Change a category when it's wrong, and it learns from that.": "বিভাগ ভুল হলে বদলে দিন, এটি তা থেকে শেখে।"
 };

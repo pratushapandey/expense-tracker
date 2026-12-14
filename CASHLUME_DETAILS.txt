@@ -395,7 +395,27 @@ The difference: Autopilot repeats jobs, Money AI Team works on one goal.
   Monthly story      Written by code from the person's records.
   Smart categories   Remembers the category chosen for each name.
 
-9E. HOW IT STAYS SAFE
+9E. MACHINE LEARNING
+Three small models in plain Python (learning.py). Each learns only from the
+signed-in person's own records, needs no extra packages, and works without the
+AI model. The Health score page shows how well they do for that person.
+  Choosing categories   Naive Bayes on groups of three letters. It copes with
+                        typing mistakes, such as "Zomatto", and is used only
+                        when the simpler rules don't know the name.
+  The days ahead        Three ways of expecting spending compete on the
+                        person's past: a plain average, the day of the week,
+                        and newer days counting for more. The average stays
+                        unless another is at least 5% better.
+  Unusual payments      Compares a payment with how much that category usually
+                        varies, as well as the older "three times" rule.
+Measured on made-up data by "flask ml-report":
+  - Of 54 misspelt or new names, it got 45 right, none wrong and left 9 blank.
+    The rules alone got 16.
+  - Of 26 names it shouldn't guess, 2 were guessed.
+  - It noticed 92% of payments four times the usual, with 0.5% false alarms.
+It hasn't been measured on real people's spending.
+
+9F. HOW IT STAYS SAFE
   - Nothing changes until the person presses Approve. Typing "yes" isn't
     enough. Each approval is for one exact change, works once, and lasts 30
     minutes, or a week when Autopilot prepared it.
@@ -409,7 +429,7 @@ The difference: Autopilot repeats jobs, Money AI Team works on one goal.
   - If the model stops, the site keeps working, and common questions in English
     still get answers.
 
-9F. THE MODEL AND THE INTERNET
+9G. THE MODEL AND THE INTERNET
   - gemma3:4b writes answers and reads receipts. translategemma:4b translates
     questions. nomic-embed-text finds passages and memories by meaning.
     Whisper turns speech into text. All run on the same computer as the site.
@@ -483,6 +503,8 @@ Python packages
 
   budget.py            Works out what is safe to spend
   forecast.py          Finds repeating payments and forecasts the balance
+  learning.py          The machine learning models
+  ml_report.py         Measures those models
   smart.py             Remembers categories for names
   scams.py             Scam checker
   story.py             Monthly story
@@ -596,6 +618,9 @@ Run these from the project folder.
     Add --no-model for a check that takes seconds, or --only hindi,tax for
     some groups. The full run takes about 4 minutes.
 
+  Measure the machine learning models
+    .venv/bin/flask --app app ml-report
+
   See whether the AI model is ready
     .venv/bin/flask --app app ai-status
 
@@ -615,7 +640,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 499 automatic tests, all passing on 14 December 2026.
+  - 506 automatic tests, all passing on 14 December 2026.
   - The AI answered all 150 fixed questions correctly on the same day, in nine
     languages and in Hindi typed in English letters.
   - The main pages were checked in Chrome at computer and phone sizes, in

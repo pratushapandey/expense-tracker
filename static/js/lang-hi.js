@@ -2401,5 +2401,17 @@ window.PHRASES = {
     "Yearly NPS statement.": "NPS का सालाना विवरण।",
     "Stamped receipt with the charity's 80G number.": "संस्था के 80G नंबर वाली मुहर लगी रसीद।",
     "Premium receipt, passbook or fund statement. For fees, the receipt showing tuition apart.": "प्रीमियम की रसीद, पासबुक या फंड का विवरण। फ़ीस के लिए, ट्यूशन अलग दिखाने वाली रसीद।",
-    "Summarise {*} to share": "{} का सार, साझा करने के लिए"
+    "Summarise {*} to share": "{} का सार, साझा करने के लिए",
+    "A guess, learned from similar names. Change it if it's wrong.": "मिलते-जुलते नामों से सीखकर लगाया गया अंदाज़ा। ग़लत हो तो बदल दें।",
+    "What Cashlume has learned": "Cashlume ने क्या सीखा",
+    "It learns only from your own records, and checks itself on your past before you rely on it.": "यह सिर्फ़ आपके अपने रिकॉर्ड से सीखता है, और आपके भरोसा करने से पहले आपके पुराने रिकॉर्ड पर ख़ुद को जाँचता है।",
+    "Choosing categories": "श्रेणी चुनना",
+    "Guessing your past expenses in order, it got {} of {} right.": "आपके पुराने खर्चों का क्रम से अंदाज़ा लगाने पर {2} में से {1} सही निकले।",
+    "Guessing your past expenses in order, it got {} of {} right. For names it had never seen: {} of {}.": "आपके पुराने खर्चों का क्रम से अंदाज़ा लगाने पर {2} में से {1} सही निकले। पहली बार दिखे नामों में: {4} में से {3}।",
+    "Expecting the days ahead": "आने वाले दिनों का अनुमान",
+    "Your daily average works best for you.": "आपके लिए रोज़ का औसत सबसे सही बैठता है।",
+    "You spend differently on different days of the week, so it uses that.": "आप हफ़्ते के अलग-अलग दिनों में अलग खर्च करते हैं, इसलिए यह उसी का इस्तेमाल करता है।",
+    "Your spending has changed lately, so newer days count for more.": "हाल में आपका खर्च बदला है, इसलिए नए दिनों को ज़्यादा महत्व मिलता है।",
+    "Tested on {} past stretches of five days. It was off by about {}, when you usually spend {}.": "पाँच-पाँच दिनों के {1} पुराने हिस्सों पर जाँचा गया। औसतन {2} का फ़र्क रहा, जबकि आप आम तौर पर {3} खर्च करते हैं।",
+    "Change a category when it's wrong, and it learns from that.": "श्रेणी ग़लत हो तो बदल दें, यह उससे सीखता है।"
 };

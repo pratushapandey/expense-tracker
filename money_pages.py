@@ -8,7 +8,9 @@ from flask import flash, g, redirect, render_template, request, url_for
 import budget
 import forecast as ahead
 import insights as maths
-from app import (all_spending, app, categories, category_limits, goals_so_far, login_required, monthly_totals, own_row,
+import learning
+import smart
+from app import (all_spending, app, categories, category_limits, expenses_between, goals_so_far, login_required, monthly_totals, own_row,
                  parse_amount, repeating, rupees, user_id, with_live_values)
 from database.db import get_db
 
@@ -71,6 +73,7 @@ def insights():
     challenge = get_db().execute("SELECT * FROM challenges WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id(),)).fetchone()
     days = maths.challenge_days(challenge, daily, today) if challenge else []
     spent_days = {row["date"] for row in daily}
+    learned = {"forecast": learning.best_way(daily, today), "names": smart.track_record(list(reversed(expenses_between(date.min, today))), categories())} if g.user else None
     streak = 0
     if rows:
         oldest = date.fromisoformat(min(row["date"] for row in rows))
@@ -78,8 +81,8 @@ def insights():
             streak += 1
     return render_template(
         "insights.html", health=health_now(today), earned=earned, spent=spent, unusual=maths.unusual(daily, today),
-        predictions=maths.predict_categories(daily, [r for r in rows if r["date"] >= first.isoformat()], today, last),
-        limits=category_limits(), month_end=last, challenge=challenge, days=days, streak=streak, today=today)
+        predictions=maths.predict_categories(daily, [r for r in rows if r["date"] >= first.isoformat()], today, last, learned and learned["forecast"]["way"]),
+        learned=learned, limits=category_limits(), month_end=last, challenge=challenge, days=days, streak=streak, today=today)
 
 
 @app.route("/insights/challenge", methods=["POST"])

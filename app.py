@@ -1475,6 +1475,7 @@ import scams  # noqa: E402, F401
 import security_pages  # noqa: E402, F401
 import settings_pages  # noqa: E402, F401
 import smart  # noqa: E402, F401
+import ml_report  # noqa: E402, F401
 import story  # noqa: E402, F401
 import transfer_pages  # noqa: E402, F401
 import tutorials  # noqa: E402, F401

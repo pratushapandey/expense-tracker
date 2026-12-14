@@ -1,7 +1,7 @@
 """Remembers which category someone picks for a name, so the next one is filled in for them.
 
-What they chose last always wins, then how they logged similar names before, then common Indian shops. It's counting, not a model,
-and it only ever looks at the signed-in person's own expenses.
+What they chose last always wins, then how they logged similar names before, then common Indian shops. Only when none of those knows
+the name does a small model (learning.py) try. It all works from the signed-in person's own expenses.
 """
 
 import re
@@ -12,6 +12,7 @@ from datetime import date
 from flask import g, jsonify, request
 
 import forecast as ahead
+import learning
 from app import app, categories, expenses_between
 from database.db import get_db
 
@@ -37,36 +38,87 @@ def learn(note, category):
             db.execute("INSERT OR REPLACE INTO learned_categories VALUES (?, ?, ?, ?)", (g.user["id"], key, category, int(time.time())))
 
 
+class Memory:
+    """What someone's choices say: whole names, words that nearly always meant one category, and the model for names nobody has seen."""
+
+    def __init__(self):
+        self.names, self.words, self.model = {}, defaultdict(Counter), learning.Names()
+        for category, hints in COMMON.items():
+            for word in set(hints.split()):
+                self.model.learn(word, category)
+
+    def choose(self, name, category):
+        """The newest choice for a name replaces the older one."""
+        before = self.names.get(name)
+        if not name or before == category:
+            return
+        for chosen, times in ((before, -1), (category, 1)):
+            if chosen:
+                self.model.learn(name, chosen, 3 * times)  # their own choice counts for more than a common word
+                for word in useful(name):
+                    self.words[word][chosen] += times
+        self.names[name] = category
+
+    def word(self, word):
+        counts = self.words.get(word)
+        if counts and counts.total():
+            category, times = counts.most_common(1)[0]
+            return category if times / counts.total() >= 0.8 else None
+
+
 def book():
-    """What this person's own choices say: whole names, and words that nearly always meant one category."""
-    if not g.user:
-        return {"names": {}, "words": {}}
-    names, seen = {}, defaultdict(Counter)
-    for row in reversed(expenses_between(date.min, date.today())):
-        if row["note"] and row["category"] != "Other":
-            names[ahead.key_for(row["note"])] = row["category"]
-    names.update({row["name"]: row["category"] for row in get_db().execute("SELECT * FROM learned_categories WHERE user_id = ? ORDER BY at", (g.user["id"],))})
-    for name, category in names.items():
-        for word in useful(name):
-            seen[word][category] += 1
-    return {"names": names, "words": {word: count.most_common(1)[0][0] for word, count in seen.items() if count.most_common(1)[0][1] / count.total() >= 0.8}}
+    """Everything this person's own choices say."""
+    known = Memory()
+    if g.user:
+        latest = {}
+        for row in reversed(expenses_between(date.min, date.today())):
+            if row["note"] and row["category"] != "Other":
+                latest[ahead.key_for(row["note"])] = row["category"]
+        latest.update({row["name"]: row["category"] for row in get_db().execute("SELECT * FROM learned_categories WHERE user_id = ? ORDER BY at", (g.user["id"],))})
+        for name, category in latest.items():
+            known.choose(name, category)
+    return known
+
+
+def track_record(rows, mine, most=300):
+    """Go back to the start and guess each expense before learning from it. rows are oldest first. Nothing is guessed with later knowledge.
+
+    "new" counts only names that had never been logged before, which is the hard part.
+    """
+    known, result = Memory(), {"tests": 0, "right": 0, "wrong": 0, "new": 0, "new_right": 0}
+    for n, row in enumerate(rows):
+        if not row["note"] or row["category"] == "Other" or row["category"] not in mine:
+            continue
+        name = ahead.key_for(row["note"])
+        if n >= len(rows) - most:
+            (found, why), fresh = guess(row["note"], known, mine), name not in known.names
+            right = bool(why) and found == row["category"]
+            result["tests"] += 1
+            result["right"] += right
+            result["wrong"] += bool(why) and not right
+            result["new"] += fresh
+            result["new_right"] += fresh and right
+        known.choose(name, row["category"])
+    return result
 
 
 def useful(name):
     return {word for word in re.findall(r"[^\W\d_]+", name.lower()) if len(word) > 3 and word not in DULL}
 
 
-def guess(name, known=None):
-    """(category, why). why is "yours", "similar", "common" or None when it's only a fallback."""
-    known, mine = known if known is not None else book(), categories()
-    if (found := known["names"].get(ahead.key_for(name))) in mine:
+def guess(name, known=None, mine=None):
+    """(category, why). why is "yours", "similar", "common", "learned" for the model, or None when it's only a fallback."""
+    known, mine = known if known is not None else book(), mine or categories()
+    if (found := known.names.get(ahead.key_for(name))) in mine:
         return found, "yours"
-    votes = Counter(known["words"][word] for word in useful(name) if known["words"].get(word) in mine)
+    votes = Counter(category for word in useful(name) if (category := known.word(word)) in mine)
     if votes:
         return votes.most_common(1)[0][0], "similar"
     words = set(re.findall(r"[a-z]+", name.lower()))
     common = next((category for category, hints in COMMON.items() if words & set(hints.split())), None)
-    return (common, "common") if common else ("Other", None)
+    if common:
+        return common, "common"
+    return (found, "learned") if (found := known.model.guess(name, [c for c in mine if c != "Other"])) else ("Other", None)
 
 
 @app.route("/expenses/category")

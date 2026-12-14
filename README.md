@@ -60,6 +60,7 @@ To try it with sample spending, run `flask seed-demo`. It prints the demo accoun
 |---|---|
 | `pytest` | Runs the tests |
 | `flask ai-status` | Shows whether the AI model is ready |
+| `flask ml-report` | Measures the machine learning models on made-up data |
 | `flask ai-quality` | Asks the AI 150 fixed questions and scores the answers |
 | `flask ai-checks` | Runs the AI's daily checks |
 | `flask send-reminders` | Sends reminders that are due |

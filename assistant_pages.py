@@ -181,7 +181,7 @@ def read_receipt(photo):
     if not real or amount is None:
         raise NotReceipt("We couldn't find a rupee total in that photo. Try a clearer one, or type it in.")
     guess, why = smart.guess(shop)  # how they logged this shop before, or a shop most people know, beats the model's idea
-    category = guess if why else category
+    category = guess if why and (why != "learned" or category in (None, "Other")) else category  # the photo tells more than a name's letters do
     return {"amount": amount, "note": shop, "date": day.isoformat() if day and day <= date.today() else None,
             "category": category if category in categories() else "Other"}
 
@@ -207,7 +207,8 @@ def read_items(photo, total):
     known = smart.book()
     for row in rows:
         guess, why = smart.guess(row["name"], known)
-        row["category"] = guess if why else row["category"] if row["category"] in categories() else "Other"
+        read = row["category"] if row["category"] in categories() else "Other"
+        row["category"] = guess if why and (why != "learned" or read == "Other") else read
         row["share"] = row["amount"] * total // added
     rows[0]["share"] += total - sum(row["share"] for row in rows)
     return rows
