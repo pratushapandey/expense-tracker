@@ -250,10 +250,15 @@ recovery code.
 ------------------------------------------------------------------------------
 6. LANGUAGES
 ------------------------------------------------------------------------------
-The Language menu at the top lists every finished language. English, Hindi and
-Bengali are written by hand, with about 2,000 phrases each. The others are
-translated by an AI model on this computer (tools/translate.py), and the menu
-says so. More appear as each one is finished.
+The Language menu at the top lists every finished language.
+  - English is the original. Hindi and Bengali were translated separately, with
+    about 2,400 phrases each.
+  - Tamil, Telugu, Marathi, Gujarati, Kannada and Malayalam were translated by
+    an AI model on this computer (tools/translate.py), and the menu says so.
+    Some phrases in them still show in English.
+  - More are being translated. 52 languages are planned, and each one joins
+    the menu when it's finished.
+
 The Features menu follows each language's own alphabetical order.
 
 The Terms, the Privacy Policy and the emails are in English.
@@ -295,67 +300,128 @@ This is explained in the Privacy Policy.
 ------------------------------------------------------------------------------
 9. CASHLUME AI
 ------------------------------------------------------------------------------
-The Cashlume AI menu has two AI features. Both ask guests to sign in:
-  - Autopilot: six jobs that run by themselves, such as finding bills,
-    a weekly summary and planning a budget.
-  - Money AI Team: type a goal, such as "I want to save 50,000 a month, my
-    salary is 1 lakh". Six helpers work out a plan and show every change. Then
-    choose "Do all for me" or approve each one. It plans saving or buying,
-    spending less, clearing a loan, sorting out bills and setting a budget.
-    Your plans, memory and the off switch are here too.
-    The difference: Autopilot repeats jobs, Money AI Team works on a goal.
+Cashlume AI has three parts: the assistant, Autopilot and Money AI Team.
+Autopilot and Money AI Team need an account. The assistant also helps guests.
 
-Newest things to ask the assistant:
-  - "What if my rent goes up by 3,000?" shows the month before and after.
-  - "Will I go over any limit?" gives the day, before it happens. Autopilot's
-    Watch my money also warns about this and about price rises.
-  - "Which payments can help with my tax?" lists them and the papers to keep.
-  - "Negotiate my phone bill" writes a message to copy and send yourself.
-  - "Who owes what?" explains a group, and can write a summary to share.
-  - Attach a receipt with mixed items to split it by category.
+9A. THE ASSISTANT
+The chat button at the bottom of every page.
 
-    It keeps its own chat, separate from the assistant. It asks for anything it
-    doesn't know, and you can ask it anything else along the way.
-    For a trip it gives a day-by-day plan, a split of the budget and a way to
-    save the money, counting what you've already saved. Costs are rough
-    estimates, and it can't book anything.
-    If a goal doesn't fit, it finds the cuts in your records, picks a plan that
-    does fit and offers the others as buttons.
+Before sign-in
+  - Explains how any feature works, with examples. Guests can speak and listen.
+  - Questions about the person's own money get a friendly request to log in.
 
-Both chats can look up general questions on Wikipedia and Wikivoyage, the
-weather on open-meteo.com and daily exchange rates. Only a few search words
-are sent, never records. AI_WEB=no turns this off.
+After sign-in, and once the person agrees
+  - Answers from their own records. Figures come from code, not from the model.
+  - Follows on from the last question: "and on travel?", "and last month?" and
+    "why?" keep the subject and the month.
+  - Understands Hindi, Bengali and other languages, and Hindi typed in English
+    letters, such as "khane pe kitna kharcha hua". These need the AI model.
 
-Both chats use a small knowledge base about money, travel, everyday life and Cashlume
-(ai/knowledge/files), and work out EMI, SIP and percentages in code. Other
-general answers come from the AI model and can be wrong.
+What to ask
+  Spending      "How much did I spend on food last month?"
+                "Which category has the highest expenses?"
+                "Give me a yearly summary"
+  Planning      "Where can I cut back?"   "Can I afford a phone for 20,000?"
+                "Prepare a savings plan for the next six months"
+  What if       "What if my rent goes up by 3,000 and I cancel Netflix?"
+                Shows a month before and after. Nothing is saved.
+  Warnings      "Will I go over any limit?" gives the likely day.
+  Bills         "Which bills are left?"
+                "Create a reminder for my electricity bill"
+  Prices        "Have any of my subscriptions gone up?"
+                "Negotiate my phone bill" writes a message in English to copy.
+                The person sends it themselves.
+  Tax           "Which payments can help with my tax?" lists payments by name
+                and the papers to keep. "Tag my tax payments" prepares tags.
+                General information only, not tax advice.
+  Groups        "Who owes what?"   "Summarise the Goa trip"
+  Changes       "Set my budget to 30,000"   "I spent 250 on lunch"
+                "Limit shopping to 3,000 a month"
+  Sums          "EMI for 5 lakh at 10% for 3 years"
+  General       "What is a SIP?"   "What's the weather in Pune?"
+  Memory        "Remember that I get paid on the 1st"   "Forget about ..."
 
-The assistant is the chat button at the bottom of every page:
-  - Before sign-in it explains how any feature works, with examples. Questions
-    about the person's own money get a friendly request to log in.
-    Visitors can speak and listen too.
-  - After sign-in, and once the person agrees, it answers from their records.
+What can be attached
+  - A bank or UPI statement. It is read and checked for repeats, then saved
+    through Import a statement.
+  - A receipt photo. A receipt with mixed items becomes one expense for each
+    category, adding up to exactly the total. Receipts in another currency are
+    refused. Nothing is saved until the person approves.
+  - A loan, insurance or rent PDF, to ask questions about. The exact line and
+    page are shown. The text is deleted with the chat. Scans can't be read.
 
-After sign-in, the assistant:
-  - Answers questions about spending, budgets, bills, forecasts and reports.
-  - Prepares bills, budgets, limits, goals, expenses and reminders. Nothing
-    is saved until the person presses Approve.
-  - Reads statements, and receipt photos if a vision model is running.
-  - Answers questions about a loan, insurance or rent PDF, and shows the exact
-    line and page. Figures and quotes that aren't in the PDF are refused. The
-    text is deleted with the chat. Scanned pages can't be read.
+Voice
   - Listens in English or Hindi, and reads answers aloud if the device has a
-    voice for the language. Speech becomes text on the site's own server, and
-    the recording isn't saved. The text is shown first, never sent by itself.
-  - Has a thumbs up and down under each answer. The words are kept only if the
-    person presses Share. "flask ai-ratings" lists them.
-  - Remembers only what it is asked to, and can be told to forget.
-  - Keeps no past chats. Money AI Team keeps its plans. It shows a list of everything it did or refused.
-  - Can never pay, transfer, delete records, or see passwords, PINs or OTPs.
+    voice for the language.
+  - Speech becomes text on the site's own server. The recording isn't saved,
+    and the text is shown first, never sent by itself.
+  - Closing the chat stops the voice and the microphone.
 
-It uses the gemma3:4b model through Ollama, on the same computer as the site.
-Nothing goes to an AI company unless AI_PROVIDER=anthropic is set. Without a language model it uses fixed English
-wording. Each person must agree first. Full details are in docs/AI.md.
+Other things
+  - Thumbs up and down under each answer. The words are kept only if the
+    person presses Share.
+  - Checks a pasted message for signs of a scam, and doesn't save it.
+  - Keeps no past chats. A chat left alone for 30 minutes is deleted.
+
+9B. AUTOPILOT
+Six jobs that repeat by themselves. They use ordinary sums, not the AI model.
+Watch my money starts switched on. The person chooses the others.
+  Watch my money     Every day. Warns before a limit is passed, and about bills
+                     due, price rises, unusual payments and shortages.
+  Weekly summary     Every Monday. Last week against the week before.
+  Find my bills      Every Monday. Prepares repeating payments as bills.
+  Month-end report   On the 1st. What came in, went out and where it went.
+  Plan my budget     On the 1st. Prepares a budget from a usual month.
+  Savings nudge      On the 1st. How much to put aside for goals.
+
+9C. MONEY AI TEAM
+  - Type a goal, such as "I want to save 50,000 a month, my salary is 1 lakh".
+    Six helpers work out a plan and show every change. Then choose "Do all for
+    me" or approve each one.
+  - Plans saving or buying, spending less, clearing a loan, sorting out bills
+    and setting a budget.
+  - Asks for what it doesn't know. Anything else can be asked along the way.
+  - If a goal doesn't fit, it picks a plan that does and offers others.
+  - For a trip it gives a day-by-day plan, a split of the budget and a way to
+    save the money. Costs are rough estimates, and it can't book anything.
+  - Its plans are kept, apart from the assistant's chat. Memory, the activity
+    list and the off switch are on this page too.
+
+The difference: Autopilot repeats jobs, Money AI Team works on one goal.
+
+9D. OTHER AI FEATURES
+  Scam checker       Fixed rules first. The model may add a warning, but can
+                     never remove one or call a message safe.
+  Monthly story      Written by code from the person's records.
+  Smart categories   Remembers the category chosen for each name.
+
+9E. HOW IT STAYS SAFE
+  - Nothing changes until the person presses Approve. Typing "yes" isn't
+    enough. Each approval is for one exact change, works once, and lasts 30
+    minutes, or a week when Autopilot prepared it.
+  - It can never pay, transfer, delete records, run code, or see passwords,
+    PINs or OTPs. No tool for any of these exists.
+  - It has 34 tools: 24 only read or look things up, and 10 prepare a change
+    for approval.
+  - It sees only the signed-in person's records.
+  - Hidden instructions in notes, files or web pages are treated as plain text.
+  - The person can see a list of everything it did or refused.
+  - If the model stops, the site keeps working, and common questions in English
+    still get answers.
+
+9F. THE MODEL AND THE INTERNET
+  - gemma3:4b writes answers and reads receipts. translategemma:4b translates
+    questions. nomic-embed-text finds passages and memories by meaning.
+    Whisper turns speech into text. All run on the same computer as the site.
+  - Nothing goes to an AI company unless AI_PROVIDER=anthropic is set.
+  - General questions may be looked up on Wikipedia and Wikivoyage, with the
+    weather from open-meteo.com and daily exchange rates. Only a few search
+    words are sent, never records. AI_WEB=no turns this off.
+  - It also has its own knowledge base about money, travel and everyday life
+    (ai/knowledge/files).
+  - General answers come from a small model and can be wrong. They are labelled.
+
+Full details are in docs/AI.md.
 
 
 ------------------------------------------------------------------------------
@@ -367,6 +433,7 @@ wording. Each person must agree first. Full details are in docs/AI.md.
   Browser code    Plain JavaScript, with no libraries or frameworks
   Database        SQLite
   Money           Stored as whole paise, so there are no rounding errors
+  AI              LangGraph, with models run by Ollama on the same computer
   Tests           pytest
 
 Python packages
@@ -379,6 +446,8 @@ Python packages
   certifi             security certificates for email and exchange rates
   anthropic           the optional Claude connection
   langgraph, pydantic the assistant's workflow and checks
+  httpx               talks to the AI model and looks things up
+  pywhispercpp        optional: turns speech into text (requirements-voice.txt)
   pytest, pytest-flask   testing
 
 
@@ -388,7 +457,18 @@ Python packages
   app.py               Main file: sign-up, sign-in and the core features
   account_pages.py     Accounts and cards, and the location check
   ai_pages.py          The assistant's page and API
-  ai/                  The assistant: agents, tools, security, memory
+  ai/                  The assistant, in these folders:
+    agents/              Finance, budget, forecast, reports, documents, bills,
+                         research, goals and trips. Also what-if questions,
+                         tax, price messages and group summaries
+    orchestration/       Understands a question and chooses who answers
+    tools/               The only things the agents can do
+    security/            Permissions, approvals, refusals and the activity list
+    services/            Chats, Autopilot jobs, warnings, documents, ratings
+    memory/, knowledge/  What it was asked to remember, and general facts
+    guide.py             Explains Cashlume to guests
+    speech.py            Turns speech into text
+    quality.py, .txt     The 150 fixed questions and how they're scored
   assistant_pages.py   Receipt photos and the optional Claude connection
   currency_pages.py    Exchange rates
   data_pages.py        Reports and statement import
@@ -403,6 +483,9 @@ Python packages
 
   budget.py            Works out what is safe to spend
   forecast.py          Finds repeating payments and forecasts the balance
+  smart.py             Remembers categories for names
+  scams.py             Scam checker
+  story.py             Monthly story
   insights.py          Health score, predictions and loan calculations
   statements.py        Reads bank and UPI statements
   xlsx.py              Excel files
@@ -423,9 +506,13 @@ Python packages
 
   .env                 Private settings. Never shared, and ignored by Git
   .env.example         A blank copy of the settings
+  .gitignore           Files that Git must never upload
+  README.md            Front page of the project on GitHub
   SETUP.md             Setup guide
+  docs/AI.md           How the AI works, and why
   ROADMAP.md           What is done and what could come next
   render.yaml          Settings for putting the site online with Render
+  Dockerfile, docker-compose.yml   Settings for running it with Docker
 
 
 ------------------------------------------------------------------------------
@@ -439,7 +526,13 @@ Python packages
                         worth_history, scores
   Family and groups     pockets, pocket_moves, groups, members,
                         group_expenses, group_shares
+  Cashlume AI           ai_threads, ai_messages, ai_tasks, ai_approvals,
+                        ai_memories, ai_automations, ai_notifications,
+                        ai_events, ai_tool_calls, ai_ratings, ai_documents,
+                        ai_document_parts, ai_knowledge, learned_categories
   Other                 feedback, reminders, rates
+
+Deleting an account deletes everything that belongs to that person.
 
 
 ------------------------------------------------------------------------------
@@ -450,6 +543,21 @@ First time
   2. cp .env.example .env
   3. python3 app.py
   4. Open http://127.0.0.1:5001
+
+To try it with sample spending
+  .venv/bin/flask --app app seed-demo     (it prints the demo password)
+
+Adding the AI model (optional)
+  1. Install Ollama from https://ollama.com
+  2. ollama pull gemma3:4b                answers and receipts, 3.4 GB
+  3. ollama pull translategemma:4b        other languages, 3.3 GB
+  4. ollama pull nomic-embed-text         searching by meaning, 0.3 GB
+  5. .venv/bin/flask --app app ai-status  shows whether it's ready
+
+Adding the microphone (optional)
+  1. .venv/bin/pip install -r requirements-voice.txt
+  2. .venv/bin/flask --app app get-speech-model     550 MB
+  Away from this computer, browsers allow the microphone only over https.
 
 On the computer where it is already set up
   .venv/bin/python app.py
@@ -485,6 +593,20 @@ Run these from the project folder.
 
   Ask the AI 150 fixed questions and score the answers
     .venv/bin/flask --app app ai-quality
+    Add --no-model for a check that takes seconds, or --only hindi,tax for
+    some groups. The full run takes about 4 minutes.
+
+  See whether the AI model is ready
+    .venv/bin/flask --app app ai-status
+
+  Run Autopilot's jobs that are due
+    .venv/bin/flask --app app ai-checks
+
+  See how people rated the AI's answers
+    .venv/bin/flask --app app ai-ratings
+
+  Translate the site into more languages (takes many hours)
+    .venv/bin/python tools/translate.py
 
   Run all the tests
     .venv/bin/python -m pytest
@@ -494,8 +616,11 @@ Run these from the project folder.
 15. TESTING
 ------------------------------------------------------------------------------
   - 495 automatic tests, all passing on 14 December 2026.
-  - The main pages were checked in Chrome at computer and phone sizes, in all
-    three languages.
+  - The AI answered all 150 fixed questions correctly on the same day, in nine
+    languages and in Hindi typed in English letters.
+  - The main pages were checked in Chrome at computer and phone sizes, in
+    English, Hindi and Bengali.
+  - Receipt reading was tried with three computer-made receipts.
   - Both chats were tried with a real model (gemma3:4b) on this computer.
   - Email codes, tap the number and freezing were run from start to finish in
     Chrome, using a stand-in for the mail server.
@@ -506,6 +631,8 @@ Not tested yet
   - Safari and Firefox
   - The browser's own "Save password?" pop-up
   - The assistant with Claude
+  - Photos of real paper receipts
+  - Docker, and many people using it at once
   - Running online
 
 
@@ -531,6 +658,15 @@ Not tested yet
            features, Google sign-in removed
   91dd82c  Email code after every correct password, Send code button, freezing
            confirmed with a password and second step
+  4865fee  New walkthrough video, Terms, Privacy Policy and this file
+  b9ce6a2  Cashlume AI, voice, scam checker, monthly story, tutorials and more
+           languages
+  52b49f4  The assistant understands follow-ups and other languages, with fixes
+           from a full check of the AI
+  cafd0cc  README, .gitignore and language files
+  c703f01  Seven AI additions: quality check, what-if questions, early
+           warnings, tax helper, price messages, group summaries and receipts
+           split by category
 
 
 ------------------------------------------------------------------------------
@@ -543,13 +679,18 @@ Not tested yet
   - Email codes don't help if someone can already open the person's email. An
     authenticator app is safer.
   - Gmail limits how many emails can be sent in a day.
+  - The AI uses a small model, so general answers can be wrong. Questions in
+    other languages take a few seconds, and receipts about 13 to 36 seconds.
+  - The AI can't check live fares, share prices or news.
+  - The tax helper goes by payment names, and its sections need checking after
+    each Union Budget.
 
 
 ------------------------------------------------------------------------------
 18. BEFORE OPENING IT TO THE PUBLIC
 ------------------------------------------------------------------------------
   - Ask a lawyer to read the Terms and the Privacy Policy.
-  - Ask fluent speakers to read the Hindi and Bengali.
+  - Ask fluent speakers to read the translations.
   - Fill in COMPANY_ADDRESS, COMPANY_CITY and GRIEVANCE_OFFICER in .env.
   - Use a proper email service instead of a personal Gmail account.
   - Own the cashlum.com domain and its mailboxes, because the site shows
@@ -561,6 +702,15 @@ Not tested yet
 ------------------------------------------------------------------------------
 19. IDEAS FOR LATER
 ------------------------------------------------------------------------------
+AI ideas that need no paid service
+  - Paste a bank SMS to log the expense
+  - Several expenses in one message
+  - Charts on request in the chat
+  - Planning for big yearly costs, such as festivals and school fees
+  - A credit card helper that shows what paying the minimum really costs
+  - A weekly check-in
+  - Answers marked wrong become new questions in the quality check
+
 Can be built without outside accounts
   - Shared savings goals, and group members who can only view
   - More bank statement layouts
