@@ -43,6 +43,8 @@
             <p class="passkey-error" id="passkey-error" role="alert" hidden></p>
         </div>
 
+        <form method="POST" action="{{ url_for('start_demo') }}" class="try-demo">{{ csrf_field() }}<button>Try the demo</button><p>No account needed. It uses made-up spending.</p></form>
+
         <p class="auth-switch">
             Don't have an account?
             <a href="{{ url_for('register', feature=wanted) }}">Create one free</a>

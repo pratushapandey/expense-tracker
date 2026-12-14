@@ -40,7 +40,7 @@ python app.py
 
 Open http://127.0.0.1:5001. The database is created the first time it runs.
 
-To try it with sample spending, run `flask seed-demo`. It prints the demo account's password.
+On the site, **Try the demo** opens a private account with made-up spending. To make a lasting one, run `flask seed-demo`. It prints the demo account's password.
 
 ### Optional extras
 

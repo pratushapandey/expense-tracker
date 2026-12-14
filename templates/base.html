@@ -90,6 +90,10 @@
     </nav>
 
     <main class="main-content">
+        {% if demo %}
+        <form method="POST" action="{{ url_for('leave_demo') }}" class="demo-bar no-print">{{ csrf_field() }}<p><b>You're trying the demo.</b> Everything here is made up, and it's deleted within a day.</p>
+            <button name="to" value="register">Create my account</button><button name="to" value="home" class="is-quiet">Leave the demo</button></form>
+        {% endif %}
         {% for category, message in get_flashed_messages(with_categories=true) %}
         <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
         {% endfor %}

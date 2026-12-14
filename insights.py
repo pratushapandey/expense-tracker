@@ -78,15 +78,15 @@ def predict_categories(rows, month_rows, today, last, way=None):
     days, found = max(7, (today - first).days), {}
     for row in month_rows:
         found.setdefault(row["category"], [0, 0])[0] += row["amount"]
-    for row in past:
-        if row["date"] >= first.isoformat():
-            found.setdefault(row["category"], [0, 0])[1] += row["amount"]
+    usual_rows = learning.calm(past, first, today)  # one huge day has been spent, but isn't expected again
+    for row in usual_rows:
+        found.setdefault(row["category"], [0, 0])[1] += row["amount"]
     way = way or learning.best_way(rows, today)["way"]
 
     def rest(name, usual):
         if way == "average":
             return usual * (last - today).days // days
-        return int(learning.expected([row for row in past if row["category"] == name], first, today, last, way))
+        return int(learning.expected([row for row in usual_rows if row["category"] == name], first, today, last, way))
     result = [{"category": name, "spent": spent, "total": (spent + rest(name, usual)) // 100 * 100} for name, (spent, usual) in found.items()]
     return sorted(result, key=lambda item: item["total"], reverse=True)
 

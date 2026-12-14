@@ -1,7 +1,8 @@
-"""Three small machine learning models, in plain Python. Each one learns only from the signed-in person's own records.
+"""Small machine learning models, in plain Python. Each one learns only from the signed-in person's own records.
 
   Names       which category a name belongs to: naive Bayes on groups of three letters, so it copes with typing mistakes and new branches
   best_way    how to expect the days ahead: three ways compete on the person's own past, and a new way must beat the plain average to be used
+  ceiling     how much one day may count for, so a hospital bill or a new phone isn't expected every month
   odd_amount  whether an amount is out of the ordinary: distance from the middle of past amounts, on a log scale
 
 They're trained on the spot from the records, so there's no model file to store, share or go stale. `flask ml-report` measures them.
@@ -101,6 +102,41 @@ def daily(rows, start, end):
     return days
 
 
+def ceiling(days):
+    """The most one day may count for when expecting the days ahead, or None to leave them alone. One hospital bill isn't a habit.
+
+    It's the middle of the days with spending plus five times their usual distance from it (the MAD). Two things keep real habits whole:
+    days without spending are left out, or the middle of an occasional spender would be zero, and only one day in twenty can be cut,
+    so a big weekly shop among small teas still counts in full.
+    """
+    spent = sorted(amount for amount in days if amount > 0)
+    if len(spent) < 5:
+        return None
+    middle, rare = median(spent), max(1, len(days) // 20)
+    far = middle + 5 * median(abs(amount - middle) for amount in spent)
+    return int(max(far, 2 * middle, spent[-1 - rare]))  # twice the middle, for someone who always spends the same
+
+
+def steady(days):
+    most = ceiling(days)
+    return days if most is None else [min(amount, most) for amount in days]
+
+
+def calm(rows, start, end):
+    """The same rows from start up to end, with one-off big days cut to the ceiling. The largest payment of the day is cut first."""
+    rows = [dict(row) for row in rows if start.isoformat() <= row["date"] < end.isoformat()]
+    days = daily(rows, start, end)
+    most = ceiling(days)
+    if most is None:
+        return rows
+    over = {(start + timedelta(days=n)).isoformat(): amount - most for n, amount in enumerate(days) if amount > most}
+    for row in sorted(rows, key=lambda row: -row["amount"]):
+        if cut := min(over.get(row["date"], 0), row["amount"]):
+            row["amount"] -= cut
+            over[row["date"]] -= cut
+    return rows
+
+
 def best_way(rows, today):
     """Try each way on the past: hide five days, predict them from the days before, and compare. Returns the winner and how far off it was.
 
@@ -118,7 +154,7 @@ def best_way(rows, today):
         actual = sum(days[cut:cut + AHEAD])
         spent.append(actual)
         for name, way in WAYS.items():
-            expect = way(days[begin:cut], start + timedelta(days=begin))
+            expect = way(steady(days[begin:cut]), start + timedelta(days=begin))
             misses[name].append(abs(sum(expect(start + timedelta(days=cut + n)) for n in range(AHEAD)) - actual))
     if len(spent) < 4:
         return nothing

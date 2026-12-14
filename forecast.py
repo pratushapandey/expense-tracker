@@ -3,6 +3,7 @@
 from calendar import monthrange
 from datetime import date, timedelta
 
+import learning
 from textwords import words_in
 
 HORIZON = 30  # days ahead
@@ -125,8 +126,8 @@ def usual_daily(rows, repeats, today):
         return 0, 0
     first = max(date.fromisoformat(min(row["date"] for row in past)), today - timedelta(days=60))
     days = (today - first).days
-    total = sum(row["amount"] for row in past
-                if row["date"] >= first.isoformat() and not row["is_bill"] and key_for(row["name"]) not in keys)
+    ordinary = [row for row in past if not row["is_bill"] and key_for(row["name"]) not in keys]
+    total = sum(row["amount"] for row in learning.calm(ordinary, first, today))
     # A single big day shouldn't be treated as a habit, so spread it over at least a week.
     return total // max(days, 7) // 100 * 100, days
 

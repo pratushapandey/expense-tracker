@@ -2417,5 +2417,14 @@ window.PHRASES = {
     "The most you can enter is ₹1,00,00,000 (one crore).": "আপনি সর্বোচ্চ ₹1,00,00,000 (এক কোটি) লিখতে পারেন।",
     "Enter a real date from the year 2000 onwards.": "২০০০ সাল বা তার পরের একটি সঠিক তারিখ দিন।",
     "Enter an amount above zero and who paid.": "শূন্যের বেশি টাকার অঙ্ক দিন এবং কে দিয়েছেন তা বেছে নিন।",
-    "I know fewer tricks in this language than in English, so this doesn't prove it's safe. If it asks for money, a code or a link, check another way first.": "এই ভাষার কৌশলগুলো আমি ইংরেজির চেয়ে কম জানি, তাই এটি নিরাপদ হওয়ার প্রমাণ নয়। টাকা, কোড বা লিংক চাইলে আগে অন্যভাবে যাচাই করুন।"
+    "I know fewer tricks in this language than in English, so this doesn't prove it's safe. If it asks for money, a code or a link, check another way first.": "এই ভাষার কৌশলগুলো আমি ইংরেজির চেয়ে কম জানি, তাই এটি নিরাপদ হওয়ার প্রমাণ নয়। টাকা, কোড বা লিংক চাইলে আগে অন্যভাবে যাচাই করুন।",
+    "Try the demo": "ডেমো দেখুন",
+    "No account needed. It uses made-up spending.": "অ্যাকাউন্ট লাগবে না। এতে বানানো খরচ দেখানো হয়।",
+    "You're trying the demo.": "আপনি ডেমো ব্যবহার করছেন।",
+    "Everything here is made up, and it's deleted within a day.": "এখানে সবকিছু বানানো, আর এক দিনের মধ্যে মুছে ফেলা হয়।",
+    "Create my account": "আমার অ্যাকাউন্ট খুলুন",
+    "Leave the demo": "ডেমো থেকে বেরোন",
+    "The demo is busy right now. Try again in an hour, or create a free account.": "ডেমো এখন ব্যস্ত। এক ঘণ্টা পরে চেষ্টা করুন, অথবা বিনামূল্যে অ্যাকাউন্ট খুলুন।",
+    "That's switched off in the demo. Create a free account to use it.": "ডেমোতে এটি বন্ধ। ব্যবহার করতে বিনামূল্যে অ্যাকাউন্ট খুলুন।",
+    "The assistant is switched off in the demo. Create a free account to use it.": "ডেমোতে সহায়ক বন্ধ। ব্যবহার করতে বিনামূল্যে অ্যাকাউন্ট খুলুন।"
 };

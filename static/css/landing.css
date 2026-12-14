@@ -116,12 +116,13 @@
     top: calc(1672 * var(--u));
     display: flex;
     justify-content: center;
-    gap: calc(16 * var(--u));
+    gap: calc(38 * var(--u));
 }
 
 .intro-more {
-    padding: 0 calc(24 * var(--u));
-    font-size: calc(35 * var(--u));
+    padding: 0;
+    white-space: nowrap;
+    font-size: calc(32 * var(--u));
     font-weight: 700;
     line-height: calc(62 * var(--u));
     color: var(--intro-accent);

@@ -181,9 +181,9 @@ def erase_assistant():
     return redirect(url_for("money_ai_team"))
 
 
-def forget_progress():
+def forget_progress(owner=None):
     """Also used when an account is deleted, so it must never get in the way of that."""
-    tasks = [row["id"] for row in get_db().execute("SELECT id FROM ai_tasks WHERE user_id = ?", (g.user["id"],))]
+    tasks = [row["id"] for row in get_db().execute("SELECT id FROM ai_tasks WHERE user_id = ?", (owner or g.user["id"],))]
     if tasks:
         try:
             from ai.orchestration import graph

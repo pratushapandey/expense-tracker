@@ -57,6 +57,8 @@ def refused(config):
 def send(app, to, subject, body, wait=False):
     """Send in the background, so a slow mail server never holds up the page. With wait, return whether it was sent."""
     config = app.config
+    if to.endswith(".invalid"):  # a demo account
+        return False
     if not config["SMTP_HOST"]:
         if app.debug:
             app.logger.warning("No SMTP_HOST set, so this email was not sent.\nTo: %s\nSubject: %s\n\n%s", to, subject, body)

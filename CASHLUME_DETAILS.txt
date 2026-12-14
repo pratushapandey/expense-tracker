@@ -396,7 +396,7 @@ The difference: Autopilot repeats jobs, Money AI Team works on one goal.
   Smart categories   Remembers the category chosen for each name.
 
 9E. MACHINE LEARNING
-Three small models in plain Python (learning.py). Each learns only from the
+Small models in plain Python (learning.py). Each learns only from the
 signed-in person's own records, needs no extra packages, and works without the
 AI model. The Health score page shows how well they do for that person.
   Choosing categories   Naive Bayes on groups of three letters. It copes with
@@ -406,6 +406,9 @@ AI model. The Health score page shows how well they do for that person.
                         person's past: a plain average, the day of the week,
                         and newer days counting for more. The average stays
                         unless another is at least 5% better.
+  One-off big days      A hospital bill or a new phone isn't expected again. A day
+                        counts for at most the usual plus five times its usual
+                        variation, and regular big shops still count in full.
   Unusual payments      Compares a payment with how much that category usually
                         varies, as well as the older "three times" rule.
 Measured on made-up data by "flask ml-report":
@@ -506,6 +509,7 @@ Python packages
   learning.py          The machine learning models
   textwords.py         Splits names into words in any script
   scam_words.py        The scam checker's tricks in Indian languages
+  demo_pages.py        Try the demo: a private made-up account for each visitor
   seo.py               Page descriptions, sitemap and link previews
   ml_report.py         Measures those models
   smart.py             Remembers categories for names
@@ -643,7 +647,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 564 automatic tests, all passing on 14 December 2026.
+  - 576 automatic tests, all passing on 14 December 2026.
   - The AI answered all 150 fixed questions correctly on the same day, in nine
     languages and in Hindi typed in English letters.
   - The main pages were checked in Chrome at computer and phone sizes, in

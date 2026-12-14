@@ -216,7 +216,7 @@ It uses made-up records in a temporary folder. It checks fixed wording, tools an
 `learning.py` holds three small models in plain Python, so they also run on free hosts. They train on the spot from the signed-in person's own records. No model file is stored, and nothing is learned across people.
 
 - **Categories:** naive Bayes on three-letter groups. `smart.guess` asks it last, after the person's own choices, similar names and common shops. It answers only when at least half the letter groups are familiar and it's 80% sure, so it stays quiet for most unknown names.
-- **Days ahead:** `best_way` hides five days at a time from the past and lets three ways predict them. Five, not seven, because busy weekends and quiet weekdays cancel out over a whole week. The plain average stays unless another way is at least 5% closer. The Health score page, `get_month_end_prediction` and early warnings all use the winner. The 30-day forecast still uses the plain average.
+- **Days ahead:** `best_way` hides five days at a time from the past and lets three ways predict them. Five, not seven, because busy weekends and quiet weekdays cancel out over a whole week. The plain average stays unless another way is at least 5% closer. The Health score page, `get_month_end_prediction` and early warnings all use the winner. The 30-day forecast still uses the plain average, with one-off big days cut.
 - **Unusual payments:** a robust distance on a log scale, added to the older "three times the usual" rule.
 
 `flask ml-report` measures them on made-up data, and the Health score page shows each person their own results. The names in `ml_report.py` weren't used to choose settings. Write new ones if you tune against them.
@@ -228,3 +228,16 @@ Limits: the spending in the report is simulated, so real results will differ. Th
 Python's `\w` leaves out vowel signs, so names in Indian scripts used to fall into pieces: "खाना" became "ख" and "न". `textwords.words_in` keeps them, and everything that compares names uses it. English letters and Indian scripts have separate category models, so words in one can't change guesses in the other.
 
 `scam_words.py` gives the scam checker the same tricks in eight Indian languages, and in Hindi typed in English letters. Each trick is two lists of words that must appear together, in either order. The lists haven't been checked by native speakers, so a clean result in these languages says it proves less.
+
+## One-off big days
+
+`learning.ceiling` limits how much one day counts for in every forecast: the median of the days with spending, plus five times the median distance from it (MAD). A literal median + 5 × MAD over all days fails in two common cases, so there are two changes:
+
+- Days without spending are left out. Otherwise someone who spends on fewer than half their days has a median of zero, and all their spending is cut.
+- At most one day in twenty can be cut. Otherwise a weekly big shop among small daily purchases is treated as an accident.
+
+Money already spent this month still counts in full. Only the days ahead change. If more than one day in twenty is a one-off, some of them still count.
+
+## The demo
+
+`POST /demo` makes a separate account for each visitor from `seed_db`, with no password. It's deleted when they leave, or when the next demo starts after a day. Security, reminder, feedback and account changes are closed in it, it never sends email, and the assistant is closed if an outside, paid model is in use. One address can start 10 an hour, and 100 can exist at once.

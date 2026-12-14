@@ -35,6 +35,7 @@
                 See how it works
             </button>
             <a href="#{{ 'ai' if ai_menu else 'features' }}" class="intro-more">Learn More</a>
+            {% if not user %}<form method="POST" action="{{ url_for('start_demo') }}">{{ csrf_field() }}<button class="intro-more intro-watch">Try the demo</button></form>{% endif %}
         </div>
         <div class="intro-dots" aria-hidden="true"><span></span><span></span><span></span></div>
     </div>

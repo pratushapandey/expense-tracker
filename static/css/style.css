@@ -566,3 +566,12 @@ select.form-input { text-overflow: ellipsis; }
 .cc-button[aria-pressed="true"] svg { border-color: var(--accent); }
 
 @media (max-width: 374px) { .nav-brand .brand-name { display: none; } } /* so the menu fits the smallest phones */
+
+/* Demo */
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; padding: 0.7rem 1.25rem; background: var(--accent-light); color: var(--ink); font-size: 0.95rem; }
+.demo-bar p { margin: 0 0.4rem 0 0; }
+.demo-bar button, .try-demo button { min-height: 44px; padding: 0.5rem 1.1rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.demo-bar button.is-quiet, .try-demo button { background: transparent; color: var(--accent); }
+.try-demo { margin-top: 1.25rem; text-align: center; }
+.try-demo button { width: 100%; }
+.try-demo p { margin: 0.5rem 0 0; color: var(--ink-soft); font-size: 0.9rem; }

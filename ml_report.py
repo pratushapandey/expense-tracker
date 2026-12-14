@@ -125,13 +125,15 @@ def person(kind, rng, start, length):
             usual = 1100
         if rng.random() < 0.85:
             rows.append({"date": day.isoformat(), "amount": round(usual * math.exp(rng.gauss(0, 0.5))) * 100, "category": "Food"})
+    if kind == "one huge day":  # ₹80,000 within the last 60 days
+        rows.append({"date": (start + timedelta(days=rng.randrange(85, 138))).isoformat(), "amount": 8000000, "category": "Health"})
     return rows
 
 
 def days_ahead(people=60):
     """Choose a way from the first 140 days, then use it to predict the rest of a month that it never saw."""
     start, result = date(2026, 1, 1), {}
-    for kind in ("weekends", "changed", "steady"):
+    for kind in ("weekends", "changed", "steady", "one huge day"):
         usual = chosen = used = 0
         for n in range(people):
             rows = person(kind, random.Random(f"{kind}{n}"), start, 151)
@@ -141,7 +143,7 @@ def days_ahead(people=60):
             way = learning.best_way(past, today)["way"]
             begin = today - timedelta(days=learning.WINDOW)
             usual += abs(learning.expected(past, begin, today, last, "average") - actual)
-            chosen += abs(learning.expected(past, begin, today, last, way) - actual)
+            chosen += abs(learning.expected(learning.calm(past, begin, today), begin, today, last, way) - actual)
             used += way != "average"
         result[kind] = {"average": usual / people / 100, "chosen": chosen / people / 100, "used": used, "people": people}
     return result
@@ -166,6 +168,6 @@ def show():
         click.echo(f"  {label:11} {score['right']} right, {score['wrong']} wrong, {score['quiet']} left blank, {score['fooled']} guessed when it shouldn't")
     click.echo("\nNext 10 days of spending, average miss in rupees")
     for kind, score in days_ahead().items():
-        click.echo(f"  {kind:11} plain average {score['average']:,.0f}, learned {score['chosen']:,.0f} (a new way was used for {score['used']} of {score['people']})")
+        click.echo(f"  {kind:12} plain average {score['average']:,.0f}, learned {score['chosen']:,.0f} (a new way was used for {score['used']} of {score['people']})")
     score = odd()
     click.echo(f"\nUnusual payments\n  {score['caught']:.0%} of payments four times the usual noticed, {score['false']:.1%} false alarms")

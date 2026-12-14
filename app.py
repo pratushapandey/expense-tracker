@@ -247,6 +247,7 @@ def template_helpers():
         "my_accounts": user_accounts,
         "last_account": last_account,
         "csrf_token": csrf_token,
+        "demo": is_demo(g.get("user")),
         "csrf_field": lambda: Markup('<input type="hidden" name="csrf_token" value="{}">').format(csrf_token()),
     }
 
@@ -483,6 +484,10 @@ def protect(response):
         "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"])
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if request.endpoint not in ("static", "robots", "sitemap", "favicon", "subtitles"):
+        # Records and secret links are never kept by the browser, so the Back button shows nothing after signing out.
+        private = g.get("user") or "user_id" in session or not seo.describe()["address"]
+        response.headers["Cache-Control"] = "no-store" if private else "private, no-cache"
     if app.config["SESSION_COOKIE_SECURE"]:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
@@ -585,6 +590,11 @@ def login():
 
 # Marks an account that has no password. This can never match one.
 NO_PASSWORD = "none:"
+DEMO = NO_PASSWORD + "demo:"  # followed by when it was made
+
+
+def is_demo(user):
+    return bool(user) and user["password_hash"].startswith(DEMO)
 
 
 def sign_in_keeping_messages(new_id):
@@ -641,6 +651,8 @@ def reset_password(token):
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    if is_demo(g.user):
+        return demo_pages.leave_demo()  # it has no password, so nobody could come back to it
     with get_db() as db:
         db.execute("DELETE FROM devices WHERE token_hash = ?", (device_hash(session.get("device", "")),))
     session.clear()
@@ -1485,13 +1497,14 @@ import account_pages  # noqa: E402, F401
 import ai_pages  # noqa: E402, F401
 import assistant_pages  # noqa: E402, F401
 import currency_pages  # noqa: E402, F401
+import demo_pages  # noqa: E402
 import data_pages  # noqa: E402, F401
 import group_pages  # noqa: E402, F401
 import money_pages as money  # noqa: E402
 import pocket_pages  # noqa: E402, F401
 import reminder_pages  # noqa: E402
 import score_pages  # noqa: E402, F401
-import seo  # noqa: E402, F401
+import seo  # noqa: E402
 import scams  # noqa: E402, F401
 import security_pages  # noqa: E402, F401
 import settings_pages  # noqa: E402, F401
