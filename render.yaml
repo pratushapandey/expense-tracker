@@ -1,23 +1,19 @@
-# Render.com setup: one small web service, plus a disk so the database survives restarts.
-# Render's free plan has no disk, so accounts and expenses would be wiped there.
+# Render.com setup for the free plan, as a demo. It has no disk, so accounts and expenses are wiped whenever the site restarts.
+# To keep them, use the starter plan and add a disk, with DATA_DIR set to where it's mounted.
 services:
   - type: web
     name: cashlume
     runtime: python
-    plan: starter
+    plan: free
     region: singapore
     buildCommand: pip install -r requirements.txt
     healthCheckPath: /healthz
-    startCommand: gunicorn app:app --preload --workers 2 --threads 4 --access-logfile - --access-logformat '%(h)s %(m)s %(s)s %(L)ss'
-    disk:
-      name: data
-      mountPath: /var/data
-      sizeGB: 1
+    startCommand: gunicorn app:app --preload --workers 1 --threads 4 --access-logfile - --access-logformat '%(h)s %(m)s %(s)s %(L)ss'
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.7
       - key: DATA_DIR
-        value: /var/data
+        value: /tmp
       - key: SECRET_KEY
         generateValue: true
       # Render asks for these when you create the service.
