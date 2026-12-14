@@ -39,6 +39,27 @@ def receipt(job, read):
     if suspicious(read["note"]):
         audit.log("Instructions hidden in a receipt were ignored", "", kind="security", agent=job.agent, task=job.task)
         read["note"] = ""
+    if len({item["category"] for item in read.get("items") or []}) > 1:
+        return by_item(job, read, day)
     job.use("add_expense", amount=read["amount"], category=read["category"], note=read["note"], day=day)
     return [finding("estimate", f"I read {rupees(read['amount'])}" + (f" from {read['note']}" if read["note"] else "") + ". Check it against the receipt before you approve." + (
         "" if read["date"] else " I couldn't read the date, so I used today."))]
+
+
+def by_item(job, read, day):
+    """A receipt with more than one kind of thing: one expense for each category, adding up to exactly the total."""
+    items, shop = read["items"], read["note"]
+    for item in items:
+        if suspicious(item["name"]):
+            item["name"] = "[text removed]"
+    parts = {}
+    for item in items:
+        parts.setdefault(item["category"], []).append(item)
+    for category, rows in sorted(parts.items(), key=lambda part: -sum(row["share"] for row in part[1])):
+        job.use("add_expense", amount=sum(row["share"] for row in rows), category=category, note=shop, day=day)
+    added = sum(item["amount"] for item in items)
+    return [finding("estimate", f"I read {rupees(read['amount'])}" + (f" from {shop}" if shop else "") + f", with {len(items)} items. I split it by category, so check each line against the receipt:", {
+                "head": ["Item", "Price", "Category"], "rows": [[item["name"], rupees(item["amount"]), item["category"]] for item in items[:30]]}),
+            *([finding("note", "The items didn't add up to the total exactly, so I shared the difference, such as tax or a discount, between them.")] if added != read["amount"] else []),
+            *([] if read["date"] else [finding("note", "I couldn't read the date, so I used today.")]),
+            finding("note", f"To log it as one payment instead, say no to these and type: I spent {rupees(read['amount'])} on {shop or 'shopping'}.")]

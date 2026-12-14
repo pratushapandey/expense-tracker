@@ -4,20 +4,25 @@ right even when the model is small or switched off. answer(question, task) retur
 import re
 from datetime import date, timedelta
 
-from ai.agents import words
+from ai.agents import letters, tax, trips, whatif, words
 from ai.agents.base import Job, finding
 from ai.agents.budget_agent import flexible, monthly_income, set_aside, usual_month
+from ai.services.pace import passing_soon
 from app import rupees, short_date
 
 OTHERS = re.compile(r"\b(?:people|someone|anyone|one|students?|families)\b", re.I)
 
 
 def asks(question):
+    if whatif.asked(words.plain(question)):
+        return True
     return not OTHERS.search(words.plain(question)) and any(re.search(pattern, words.plain(question), re.I) for pattern, _ in QUESTIONS)
 
 
 def answer(question, task):
     text = words.plain(question)
+    if whatif.asked(text):
+        return whatif.reply(text, task)
     if OTHERS.search(text):
         return None
     for pattern, reply in QUESTIONS:
@@ -309,7 +314,21 @@ def close_account(text, task):
     return [finding("note", "You can delete your Cashlume account yourself on the Account page. Download your data first, because it can't be undone. I can't do it for you, and I can't do anything at your bank.")]
 
 
+def early_warning(text, task):
+    """Limits that will be passed at this pace, before it happens."""
+    soon = passing_soon(Job("budget", "", task), date.today())
+    if soon is None:
+        return [finding("note", "I need a limit or a monthly budget, and at least a week of spending, to look ahead.")]
+    if not soon:
+        return [finding("prediction", "At this pace, you'll stay within your budget and every limit this month.")]
+    return [finding("prediction", one["text"]) for one in soon] + [finding("note", "This assumes you keep spending as you have been.")]
+
+
 QUESTIONS = [
+    (tax.ASKED, tax.reply),
+    (letters.ASKED, letters.reply),
+    (trips.ASKED, trips.reply),
+    (r"\bwill i (?:go over|cross|pass|exceed|break|overshoot|stay (?:in|within|under))\b|\b(?:which|what) (?:limits?|budgets?)\b.*\b(?:will|going to|about to)\b", early_warning),
     (r"\bhow\b.*\b(?:close|delete|deactivate|remove) my (?:cashlume )?account\b", close_account),
     (r"\bsavings? plan\b(?!.*(?:₹|\brs\b|\d{3}))", saving_plan),
     (r"\b(?:which|what) category\b.*\b(?:highest|most|biggest|largest|top)\b", where_it_goes),

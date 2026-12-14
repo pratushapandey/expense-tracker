@@ -16,11 +16,11 @@ from app import app, categories, expenses_between
 from database.db import get_db
 
 COMMON = {
-    "Food": "swiggy zomato restaurant cafe food dominos pizza bakery blinkit zepto instamart bigbasket grocer grocery groceries kirana supermarket dmart tea coffee hotel lunch dinner breakfast snacks vegetables milk",
-    "Shopping": "amazon flipkart myntra ajio meesho nykaa store mart fashion decathlon croma",
+    "Food": "dmart swiggy zomato restaurant cafe food dominos pizza bakery blinkit zepto instamart bigbasket grocer grocery groceries kirana supermarket dmart tea coffee hotel lunch dinner breakfast snacks vegetables milk rice atta dal bread eggs curd paneer butter fruit sugar salt",
+    "Shopping": "amazon flipkart myntra ajio meesho nykaa store mart fashion decathlon croma shirt tshirt jeans kurta saree dress shoes sandals socks towel",
     "Travel": "uber ola rapido irctc railway metro petrol fuel indigo makemytrip redbus fastag toll hpcl bpcl iocl airlines parking auto cab taxi",
     "Bills": "airtel jio vodafone electricity bescom recharge broadband gas water insurance lic rent emi netflix spotify hotstar dth act",
-    "Health": "pharmacy apollo hospital clinic medical medplus pharmeasy gym diagnostics doctor dental medicine",
+    "Health": "pharmacy apollo hospital clinic medical medplus pharmeasy gym diagnostics doctor dental medicine paracetamol crocin dolo tablet tablets capsule capsules syrup bandage",
 }
 # Words that say nothing about what was bought, so they never decide a category.
 DULL = set("payment payments paid order orders online store shop india private limited bill with from the and for via transfer sent received bank card cash home office friend friends".split())

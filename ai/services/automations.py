@@ -86,7 +86,7 @@ def prepared(job, changes, what):
 
 
 JOBS = {
-    "watch": ("Watch my money", "Tells you about bills due, limits passed, unusual payments and a possible shortage.", DAY, watch),
+    "watch": ("Watch my money", "Warns you before you pass a limit, and about bills due, price rises, unusual payments and a possible shortage.", DAY, watch),
     "weekly": ("Weekly summary", "What you spent last week, and how it compares with the week before.", WEEK, weekly),
     "find_bills": ("Find my bills", "Spots payments that repeat each month and prepares them as bills.", WEEK, find_bills),
     "monthly": ("Month-end report", "What came in, what went out, and where most of it went.", MONTH, monthly),

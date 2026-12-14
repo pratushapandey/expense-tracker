@@ -212,7 +212,8 @@ def test_every_changing_tool_waits_for_approval(client):
     changes = {"create_bill_reminder": {"name": "Rent", "amount": 100, "due_day": 5}, "turn_on_bill_reminders": {}, "update_budget": {"amount": 100},
                "set_category_limit": {"category": "Food", "amount": 100}, "create_savings_goal": {"name": "Trip", "target": 100},
                "move_goal_date": {"name": "Trip", "due": tomorrow}, "add_expense": {"amount": 100, "category": "Food", "day": date.today().isoformat()}, "create_user_notification": {"text": "Call", "day": tomorrow},
-               "switch_on_autopilot": {"kind": "weekly"}}
+               "switch_on_autopilot": {"kind": "weekly"},
+               "add_tax_tag": {"payment": 1, "tag": "80c", "name": "LIC", "amount": 100, "day": date.today().isoformat()}}
     assert {name for name, tool in registry.TOOLS.items() if tool.risk != policy.LOW} == set(changes)
     before = {table: rows(f"SELECT * FROM {table}") for table in ("users", "bills", "goals", "limits", "expenses", "ai_notifications")}
     with signed_in():

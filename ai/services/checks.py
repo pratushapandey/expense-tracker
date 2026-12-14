@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from flask import g
 
+from ai.services.pace import passing_soon
 from app import rupees, short_date
 from database.db import get_db
 
@@ -47,6 +48,12 @@ def watch(job, today):
     for row in status["limits"]:
         if row["spent"] > row["limit"]:
             tell(f"limit:{month}:{row['category']}", f"{row['category']} has gone {rupees(row['spent'] - row['limit'])} over its limit this month.")
+    if today.day >= 5:  # the first days of a month say too little
+        for one in passing_soon(job, today) or []:
+            tell(f"soon:{one['key']}", one["text"])
+    for item in job.use("get_recurring_payments"):
+        if item["rise"]:
+            tell(f"rise:{item['name']}:{item['amount']}", f"{item['name']} went up by {rupees(item['rise']['by'])} on {short_date(item['rise']['since'])}. I can write a message asking for a better price.")
     for bill in job.use("get_upcoming_bills"):
         if not bill["paid"] and bill["days"] <= 3:
             tell(f"bill:{bill['name']}:{bill['due']}", f"{bill['name']}, {rupees(bill['amount'])}, {'was' if bill['days'] < 0 else 'is'} due on {short_date(bill['due'])}.")

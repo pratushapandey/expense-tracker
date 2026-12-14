@@ -67,7 +67,7 @@ All tool calls go through `ai/tools/registry.py`. The lists are in `ai/security/
 | Risk | Examples | What happens |
 |---|---|---|
 | Low | Reading, forecasts, reports | Runs |
-| Medium | `create_bill_reminder`, `turn_on_bill_reminders`, `update_budget`, `set_category_limit`, `create_savings_goal`, `move_goal_date`, `add_expense`, `create_user_notification`, `switch_on_autopilot` | Waits for approval |
+| Medium | `create_bill_reminder`, `turn_on_bill_reminders`, `update_budget`, `set_category_limit`, `create_savings_goal`, `move_goal_date`, `add_expense`, `create_user_notification`, `switch_on_autopilot`, `add_tax_tag` | Waits for approval |
 | High | Deleting, bulk changes, email or phone changes | Refused. No such tool exists |
 | Prohibited | Payments, OTPs, PINs, passwords, secrets, SQL, Python | Refused and logged. No such tool exists |
 
@@ -183,7 +183,7 @@ Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`, then restart. Cla
 
 ## Tests
 
-`pytest` runs everything. `tests/test_ai_understanding.py` covers follow-ups and other languages. `tests/test_ai.py` covers the assistant with stand-in models: access, other people's data, permissions, approvals, refusals, hidden instructions, routing, failure and recovery, memory and deletion.
+`pytest` runs everything. `tests/test_ai_extras.py` covers the newer features and the quality check. `tests/test_ai_understanding.py` covers follow-ups and other languages. `tests/test_ai.py` covers the assistant with stand-in models: access, other people's data, permissions, approvals, refusals, hidden instructions, routing, failure and recovery, memory and deletion.
 
 ## Voice, ratings, documents and the two new pages
 
@@ -193,3 +193,20 @@ Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`, then restart. Cla
 - **Scam checker** (`scams.py`): fixed rules first. A local model may add a warning, but can't remove one, and nothing is ever called safe. A paid outside model is never asked. Pasting "is this a scam: …" in either chat does the same, and the message isn't saved.
 - **Monthly story** (`story.py`): every sentence and figure is worked out in code. No model is used.
 - **Smart categories** (`smart.py`): the last choice for a name wins, then similar names, then common shops. It's counting, so it works without the assistant.
+
+## What-ifs, warnings, tax, prices, groups and receipt items
+
+Code works out every figure here. No model is used, except to read a receipt photo.
+
+- **What if** (`agents/whatif.py`): changes to income, a bill, a subscription, a category or one purchase, alone or together. It compares with the usual month and never saves anything.
+- **Early warnings** (`services/pace.py`): the day a limit or the budget would be passed at the current pace. Watch my money checks this from the 5th of each month, and says each thing once a month. It also mentions a price rise once.
+- **Tax helper** (`agents/tax.py`): finds payments by name and lists the papers to keep. "Tag my tax payments" prepares one approval for each payment, five at a time (`add_tax_tag`). It gives no limits or amounts to claim. Review `SECTIONS` after each Union Budget.
+- **Messages about a price** (`agents/letters.py`): fixed wording, in English, with no personal details. The person copies and sends it.
+- **Groups** (`agents/trips.py`): uses the Groups page's own sums, and only groups the person belongs to.
+- **Receipt items** (`read_items` in `assistant_pages.py`): a mixed receipt becomes one request for each category, and they add up to exactly the total. If the items don't roughly add up, it stays one payment. A total the model misses is asked for once more, and one in another currency is refused.
+
+## Checking the answers
+
+`flask ai-quality` asks the 150 questions in `ai/quality.txt`, in nine languages and in Hindi typed in English letters, and lists wrong answers and what got worse since the last run. It takes about 4 minutes with `gemma3:4b`. Run it after changing a pattern, a prompt or a model. `--only hindi,tax` picks groups, and `--no-model` takes seconds.
+
+It uses made-up records in a temporary folder. It checks fixed wording, tools and refusals, not whether a model's general answer is true. A few questions about "this month" can fail in the first days of a month, when the demo has little to show.

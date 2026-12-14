@@ -18,8 +18,8 @@ All 28 features are described in [CASHLUME_DETAILS.txt](CASHLUME_DETAILS.txt).
 
 ### Cashlume AI
 
-- **Assistant:** answers questions about your money in a chat on every page, and prepares changes for you to approve.
-- **Autopilot:** repeats small jobs, such as finding bills or writing a month-end report.
+- **Assistant:** answers questions about your money in a chat on every page, and prepares changes for you to approve. It also answers what-if questions, lists payments that may matter for tax, drafts messages about price rises, explains who owes what in a group, and splits a receipt by category.
+- **Autopilot:** repeats small jobs, such as warning you before you pass a limit, finding bills or writing a month-end report.
 - **Money AI Team:** turns a goal into a plan.
 
 It can use a model on your own computer through [Ollama](https://ollama.com), so your records stay there. Nothing changes until you press Approve, and it has no way to make payments or read PINs and OTPs. Without a model, it uses fixed wording. See [docs/AI.md](docs/AI.md).
@@ -60,6 +60,7 @@ To try it with sample spending, run `flask seed-demo`. It prints the demo accoun
 |---|---|
 | `pytest` | Runs the tests |
 | `flask ai-status` | Shows whether the AI model is ready |
+| `flask ai-quality` | Asks the AI 150 fixed questions and scores the answers |
 | `flask ai-checks` | Runs the AI's daily checks |
 | `flask send-reminders` | Sends reminders that are due |
 | `flask test-email you@example.com` | Checks the email settings |

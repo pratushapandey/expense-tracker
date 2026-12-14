@@ -171,3 +171,25 @@ def switch_on_autopilot(args):
     from ai.services import automations
     automations.switch(args.kind, True)
     return f"{job_name(args.kind)} is on. You can turn it off in Autopilot."
+
+
+class TaxTag(Args):
+    payment: Annotated[int, Field(gt=0, strict=True)]
+    tag: Literal["80c", "80d", "hra", "donation"]
+    name: Annotated[str, Field(min_length=1, max_length=80)]
+    amount: Amount
+    day: date
+
+
+@tool(TaxTag, MEDIUM, lambda a: f"Add the tax tag #{a['tag']} to {a['name']}, {rupees(a['amount'])}, {short_date(a['day'])}")
+def add_tax_tag(args):
+    """Only the payment that was shown: if it was edited or deleted since, nothing happens."""
+    with get_db() as db:
+        row = db.execute("SELECT tags FROM expenses WHERE id = ? AND user_id = ? AND amount = ? AND date = ?", (args.payment, g.user["id"], args.amount, args.day.isoformat())).fetchone()
+        if not row:
+            raise ToolError("That payment has changed or is gone, so nothing was tagged.")
+        if args.tag not in (tags := row["tags"].split()):
+            if len(tags) >= 8:
+                raise ToolError("That payment already has eight tags, so this one wasn't added.")
+            db.execute("UPDATE expenses SET tags = ? WHERE id = ? AND user_id = ?", (" ".join([*tags, args.tag]), args.payment, g.user["id"]))
+    return f"{args.name} is now tagged #{args.tag}."

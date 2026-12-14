@@ -122,6 +122,8 @@ def route(state, config):
         found = documents.answer(document, state["question"])
         steps.write("assistant", "Answered from a document", f"task {task_of(config)}")
         return {"answer": "\n".join(item["text"] for item in found), "by": "rules", "agents": [], "findings": found}
+    if re.fullmatch(r"\W*(?:(?:hi|hello|hey)\W+)?(?:what (?:all )?can you (?:do|help (?:me )?with)|how can you help(?: me)?|what do you do)(?: for me)?\W*", question, re.I):
+        return {"answer": HELLO, "by": "rules", "agents": []}
     # How Cashlume itself works. No records and no model are needed.
     last = next((turn["content"] for turn in reversed(state["history"]) if turn["role"] == "assistant"), "")
     if not state.get("agent") and last.startswith(automation.READY) and planner.GO_AHEAD.search(question):
@@ -189,6 +191,8 @@ def work(state, config):
                 if not rest and not state.get("findings"):
                     raise
                 found = [finding("note", f"I couldn't finish one part of this ({agent}). Please try it again in a moment.")]
+    for item in found:  # a direct answer can prepare changes too
+        job.approvals += item.pop("approvals", [])
     return {"agents": rest, "ran": state.get("ran", []) + [agent], "findings": state.get("findings", []) + found, "approvals": state.get("approvals", []) + job.approvals}
 
 

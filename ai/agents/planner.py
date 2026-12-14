@@ -161,7 +161,7 @@ def aside(job, known, as_):
     again = repeat(known)
     if trip.ASKED.search(question) or is_goal(question) or BUDGET_PLEASE.search(question) or asked and not QUESTION.search(question) and len(question.split()) < 8:
         return None
-    if found := sums.answer(question) or direct.answer(question, job.task) or research.direct(question, job.task):
+    if found := sums.answer(question) or not (known.get("kind") and WHAT_IF.search(question)) and direct.answer(question, job.task) or research.direct(question, job.task):
         return found + again
     if (slug := guide.explains(question)) and not knowledge.general(question):
         return [finding("note", guide.TOPICS[slug][2]), *again]

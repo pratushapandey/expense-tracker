@@ -104,3 +104,5 @@
 @keyframes mic { 50% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0.22); } }
 @media (prefers-reduced-motion: reduce) { .mic.is-on { animation: none; } }
 .team-heard { padding: 0 1rem 0.7rem; color: var(--ink-muted); font-size: 0.9rem; }
+.ai-draft { padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 14px; }
+.ai-draft p { white-space: pre-line; }

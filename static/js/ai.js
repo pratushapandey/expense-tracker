@@ -140,6 +140,16 @@ function quick(choices) {
     });
     return foot;
 }
+// A message for the person to send themselves.
+function copyButton(text) {
+    const foot = make('div', 'ai-buttons'), button = make('button', 'button button-light', 'Copy message');
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = "Couldn't copy. Select the text instead."; }
+    });
+    foot.append(button);
+    return foot;
+}
 // A list of conversations, each with Delete. open(id) shows one.
 function threadList(list, found, open, again) {
     const said = text => window.translatePhrase ? translatePhrase(text) : text;
@@ -313,6 +323,7 @@ function reply(message) {
         if (item.worded) words.translate = false; // a model wrote it in their language already
         if (item.quote) { part.classList.add('ai-quote'); part.append(make('small', '', item.quote)); }
         part.append(words);
+        if (item.copy) { part.classList.add('ai-draft'); words.translate = false; part.append(copyButton(item.text)); }
         if (item.goal) part.append(handOver(item.goal));
         if (item.bars && item.bars.length > 1) part.append(bars(item.bars));
         if (item.table && item.table.rows.length) part.append(table(item.table));

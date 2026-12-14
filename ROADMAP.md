@@ -31,6 +31,7 @@ Numbers refer to the 283-item feature list.
 - **Email reminders:** bills, card payments and low balance (part of 254–265). Needs the email settings.
 - **Money assistant and receipt scanning** (part of 32–48 and 105–118): built, with approvals, memory and daily checks. Tested with stand-in models only. Receipt photos and freer answers need a local model: see `docs/AI.md`.
 - **Newer AI parts:** voice in the chats (43), remembered categories, a monthly story, a scam checker, questions about a loan or insurance PDF, and ratings on answers. See `docs/AI.md`.
+- **Latest AI parts:** what-if questions, early warnings before a limit, a tax helper, messages about price rises, group summaries, receipts split by category, and `flask ai-quality` to score the answers.
 - **Security:** two-step sign-in, passkeys, devices, new-device email, freeze, activity log (3, 4, 7–9, 199, 208, 209, 217).
 
 ## Next, with no outside accounts needed

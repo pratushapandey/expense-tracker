@@ -3,6 +3,8 @@
 Everything here works for the signed-in person only. Nothing else in Cashlume depends on it.
 """
 
+import json
+import os
 from datetime import date
 from functools import wraps
 from typing import Annotated, Literal
@@ -28,7 +30,7 @@ from ai.tools.registry import Args
 from app import allowed, app, count_attempt, login_required, moment
 from database.db import get_db
 
-IDEAS = ("Summarise my month", "Where can I cut back?", "Which bills are left?")
+IDEAS = ("Summarise my month", "Where can I cut back?", "What if I spend 20% less on shopping?", "Will I go over any limit?")
 GUIDE_IDEAS = ("What is Autopilot?", "How does Money AI Team work?", "How is safe to spend worked out?")
 
 
@@ -289,6 +291,7 @@ def ai_document():
     try:
         if assistant_pages.photo_kind(data):
             read = assistant_pages.read_receipt(data)
+            read["items"] = assistant_pages.read_items(data, read["amount"])
             found = lambda job: document_agent.receipt(job, read)
         elif data.startswith(b"%PDF") and documents.is_document(pages := pdf_pages(data)):
             found = lambda job: documents.keep(job, clean(file.filename or "")[:60] or "Your document", pages)
@@ -460,3 +463,34 @@ def ai_benchmark_command(models):
             print(f"{name}: routing {score[0]}/{len(benchmark.ROUTES)}, JSON {score[1]}/{len(benchmark.ROUTES)}, usable answers {score[2]}/{len(benchmark.QUESTIONS)}, {score[3]:.1f} s each")
         else:
             print(f"{name}: not available. Run: ollama pull {name}")
+
+
+@app.cli.command("ai-quality")
+@click.option("--only", help="Groups from ai/quality.txt, separated by commas.")
+@click.option("--no-model", is_flag=True, help="Skip the questions that need a model, and answer without one.")
+def ai_quality_command(only, no_model):
+    """Ask 150 fixed questions about made-up records, score the answers and compare with the last run."""
+    from ai import quality
+    from ai.model_provider import NoModel
+    groups = {one[0] for one in quality.questions()}
+    chosen = {name.strip() for name in only.split(",")} if only else groups
+    if chosen - groups:
+        raise click.ClickException(f"Choose from: {', '.join(sorted(groups))}")
+    if no_model:
+        chosen, app.config["AI_MODEL_PROVIDER"] = chosen - quality.NEEDS_MODEL, NoModel()
+    name = "no model" if no_model or not provider().available() else provider().name
+    print(f"Model: {name}")
+    results = quality.run(chosen, lambda one: one["missing"] and print(f"WRONG  {one['question']}\n       expected {one['missing']}, said: {one['said'][:140]!r}"))
+    saved = os.path.join(app.instance_path, "ai-quality.json")
+    try:
+        with open(saved, encoding="utf-8") as file:
+            everything = json.load(file)
+    except (OSError, ValueError):
+        everything = {}
+    before = everything.get(name, [])
+    print("\n" + quality.report(results, before))
+    asked = {one["question"] for one in results}
+    everything[name] = [one for one in before if one["question"] not in asked] + results
+    with open(saved, "w", encoding="utf-8") as file:
+        json.dump(everything, file, ensure_ascii=False, indent=1)
+    raise SystemExit(any(one["missing"] for one in results))

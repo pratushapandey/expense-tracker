@@ -305,6 +305,15 @@ The Cashlume AI menu has two AI features. Both ask guests to sign in:
     Your plans, memory and the off switch are here too.
     The difference: Autopilot repeats jobs, Money AI Team works on a goal.
 
+Newest things to ask the assistant:
+  - "What if my rent goes up by 3,000?" shows the month before and after.
+  - "Will I go over any limit?" gives the day, before it happens. Autopilot's
+    Watch my money also warns about this and about price rises.
+  - "Which payments can help with my tax?" lists them and the papers to keep.
+  - "Negotiate my phone bill" writes a message to copy and send yourself.
+  - "Who owes what?" explains a group, and can write a summary to share.
+  - Attach a receipt with mixed items to split it by category.
+
     It keeps its own chat, separate from the assistant. It asks for anything it
     doesn't know, and you can ask it anything else along the way.
     For a trip it gives a day-by-day plan, a split of the budget and a way to
@@ -474,6 +483,9 @@ Run these from the project folder.
   Read the feedback people have sent
     .venv/bin/flask --app app feedback
 
+  Ask the AI 150 fixed questions and score the answers
+    .venv/bin/flask --app app ai-quality
+
   Run all the tests
     .venv/bin/python -m pytest
 
@@ -481,7 +493,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 444 automatic tests, all passing on 14 December 2026.
+  - 495 automatic tests, all passing on 14 December 2026.
   - The main pages were checked in Chrome at computer and phone sizes, in all
     three languages.
   - Both chats were tried with a real model (gemma3:4b) on this computer.

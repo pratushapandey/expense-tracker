@@ -132,7 +132,8 @@ def get_savings_goals(args):
 
 @tool()
 def get_recurring_payments(args):
-    return [{"name": item["name"], "amount": item["amount"], "often": item["cadence"], "yearly": item["yearly"], "next": item["due"].isoformat(), "bill": item["bill"]}
+    return [{"name": item["name"], "amount": item["amount"], "often": item["cadence"], "yearly": item["yearly"], "next": item["due"].isoformat(), "bill": item["bill"],
+             "rise": item["rise"] and {"by": item["rise"]["by"], "since": item["rise"]["since"].isoformat()}}
             for item in repeating(date.today())]
 
 
@@ -188,6 +189,31 @@ def generate_financial_report(args):
     data = data_pages.report_data(args.start, args.end)
     return {"in": data["in"], "out": data["out"], "months": data["months"], "categories": [{"category": n, "amount": a} for n, a in data["categories"]],
             "sources": [{"source": n, "amount": a} for n, a in data["sources"]]}
+
+
+@tool(Between)
+def get_named_payments(args):
+    """Payments with a name, for the tax helper. The id is needed to tag one."""
+    return [{"id": row["id"], **short(row), "tags": row["tags"]} for row in spending(args) if row["note"]]
+
+
+@tool()
+def get_groups(args):
+    """The person's own groups, with the Groups page's sums. Their own name is shown as You."""
+    import group_pages as shared
+    found, db = [], get_db()
+    for group in db.execute("SELECT groups.*, members.id AS me FROM groups JOIN members ON members.group_id = groups.id WHERE members.user_id = ? ORDER BY groups.id DESC", (g.user["id"],)).fetchall():
+        members = shared.members_of(group["id"])
+        names = {one["id"]: "You" if one["id"] == group["me"] else one["name"] for one in members}
+        rows = db.execute("SELECT * FROM group_expenses WHERE group_id = ? AND NOT settles ORDER BY amount DESC, id", (group["id"],)).fetchall()
+        share = dict(db.execute("SELECT member_id, SUM(s.amount) FROM group_shares s JOIN group_expenses e ON e.id = s.expense_id WHERE e.group_id = ? AND NOT e.settles GROUP BY member_id", (group["id"],)).fetchall())
+        found.append({"name": group["name"], "kind": group["kind"], "budget": group["budget"] if group["kind"] != "Home" else None, "spent": sum(row["amount"] for row in rows), "count": len(rows),
+                      "me": next(one["name"] for one in members if one["id"] == group["me"]),
+                      "settled": bool(db.execute("SELECT 1 FROM group_expenses WHERE group_id = ? AND settles", (group["id"],)).fetchone()),
+                      "people": [{"name": names[one["id"]], "paid": sum(row["amount"] for row in rows if row["paid_by"] == one["id"]), "share": share.get(one["id"], 0)} for one in members],
+                      "moves": [{"from": names[a], "to": names[b], "amount": amount} for a, b, amount in shared.settle(shared.balances(group["id"], members))],
+                      "largest": [{"note": row["note"], "amount": row["amount"], "by": names[row["paid_by"]], "date": row["date"]} for row in rows[:8]]})
+    return found
 
 
 @tool()
