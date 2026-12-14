@@ -1,8 +1,35 @@
-.DS_Store
-__pycache__/
-.venv/
-instance/
-.pytest_cache/
+# Secrets. Only the example file, which has no real values, is shared.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# People's data and downloaded models
+instance/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Daily logs
 logs/*
 !logs/README.md
+*.log
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Computer and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+.claude/settings.local.json
