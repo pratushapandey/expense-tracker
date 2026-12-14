@@ -256,8 +256,8 @@ The Language menu at the top lists every finished language.
   - Tamil, Telugu, Marathi, Gujarati, Kannada and Malayalam were translated by
     an AI model on this computer (tools/translate.py), and the menu says so.
     Some phrases in them still show in English.
-  - More are being translated. 52 languages are planned, and each one joins
-    the menu when it's finished.
+  - Punjabi is being added, and is the last one planned for now. A language
+    joins the menu when it's finished. tools/translate.py can make others.
 
 The Features menu follows each language's own alphabetical order.
 
@@ -615,7 +615,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 495 automatic tests, all passing on 14 December 2026.
+  - 499 automatic tests, all passing on 14 December 2026.
   - The AI answered all 150 fixed questions correctly on the same day, in nine
     languages and in Hindi typed in English letters.
   - The main pages were checked in Chrome at computer and phone sizes, in

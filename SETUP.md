@@ -48,6 +48,38 @@ Nothing to set up. Rates come from the European Central Bank through https://fra
 
 Fill in `COMPANY_ADDRESS`, `COMPANY_CITY` and `GRIEVANCE_OFFICER`. Ask a lawyer to read both pages before you open the site to the public.
 
+## Put it online for free with PythonAnywhere
+
+No payment card is needed, and the data is kept. Choose an all-lowercase username, because it becomes the address.
+
+1. Create a **Beginner** account at https://www.pythonanywhere.com.
+2. Open **Consoles**, then **Bash**, and run these one at a time:
+
+   ```
+   git clone --depth 1 https://github.com/pratushapandey/expense-tracker.git
+   cd expense-tracker
+   python3.13 -m venv .venv
+   .venv/bin/pip install --no-cache-dir -r requirements.txt
+   printf "SITE_URL=https://$USER.pythonanywhere.com\nBACKGROUND_THREADS=no\nAI_PROVIDER=none\n" > .env
+   ```
+
+3. Open **Web**, then **Add a new web app**, **Manual configuration** and **Python 3.13**.
+4. On the Web page, set **Source code** to `/home/USERNAME/expense-tracker` and **Virtualenv** to `/home/USERNAME/expense-tracker/.venv`.
+5. Open the **WSGI configuration file** there, delete everything in it, and save this:
+
+   ```
+   import os, sys
+   folder = os.path.expanduser("~/expense-tracker")
+   sys.path.insert(0, folder)
+   os.chdir(folder)
+   from app import app as application
+   ```
+
+6. Under **Static files**, add the URL `/static/` with the folder `/home/USERNAME/expense-tracker/static`. Turn on **Force HTTPS**.
+7. Press **Reload**.
+
+Email: add the `SMTP_` lines and `MAIL_FROM` to `.env` there, then reload. To update the site later, run `git pull` in the folder and reload. Free sites stop unless they're renewed from the Web page each month.
+
 ## Put it online with Render
 
 1. Push the project to GitHub.

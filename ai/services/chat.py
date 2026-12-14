@@ -121,7 +121,7 @@ def ask(question, thread_id=None, agent=None):
 
 def start(task, thread_id, state):
     app, owner = current_app._get_current_object(), g.user["id"]
-    if app.testing:
+    if app.testing or not app.config["BACKGROUND_THREADS"]:
         run(task, thread_id, state)
     else:
         workers.submit(in_background, app, owner, task, thread_id, state)

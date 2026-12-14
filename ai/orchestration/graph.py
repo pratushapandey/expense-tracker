@@ -264,6 +264,8 @@ def progress():
 def run(task, state):
     """Start a task, or carry on with one that stopped. Returns the finished state."""
     config = {"configurable": {"thread_id": str(task)}, "recursion_limit": 20}
+    if not current_app.config["BACKGROUND_THREADS"]:
+        return build().compile().invoke(state, config)  # saving progress needs a thread. A stopped task then starts again from the beginning
     with progress() as saver:
         workflow = build().compile(checkpointer=saver)
         going = workflow.get_state(config).next

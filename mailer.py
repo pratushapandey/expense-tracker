@@ -80,6 +80,6 @@ def send(app, to, subject, body, wait=False):
             app.logger.exception("Could not send an email")
             return False
 
-    if wait:
+    if wait or not config["BACKGROUND_THREADS"]:
         return deliver()
     threading.Thread(target=deliver, daemon=True).start()

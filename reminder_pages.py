@@ -1,5 +1,6 @@
 """Email reminders for bills, card payments and a low balance. Off until someone turns them on."""
 
+import contextvars
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -139,22 +140,34 @@ def run_automations():
             checks.look_for_everyone()
 
 
+def run_due_jobs():
+    if 8 <= datetime.now(INDIA).hour < 21:
+        for job in (run_reminders, run_automations):
+            try:
+                job()
+            except Exception:  # one bad round must not stop the rest
+                app.logger.exception("A background job failed")
+
+
 def keep_reminding():
     while True:
-        if 8 <= datetime.now(INDIA).hour < 21:
-            for job in (run_reminders, run_automations):
-                try:
-                    job()
-                except Exception:  # one bad round must not stop the rest
-                    app.logger.exception("A background job failed")
+        run_due_jobs()
         time.sleep(1800)
 
 
 starting = threading.Lock()
+next_round = 0  # only used without threads
 
 
 @app.before_request
 def start_reminders():
     """Start on the first visit, because a web server's worker processes begin after this file is read."""
-    if (app.config["SMTP_HOST"] or app.config["AI_ENABLED"]) and not app.testing and starting.acquire(blocking=False):
+    global next_round
+    if app.testing or not (app.config["SMTP_HOST"] or app.config["AI_ENABLED"]):
+        return
+    if not app.config["BACKGROUND_THREADS"]:
+        if request.endpoint != "static" and time.time() > next_round:
+            next_round = time.time() + 1800  # set first, so a slow round isn't started twice
+            contextvars.Context().run(run_due_jobs)  # apart from this visit, so it never mixes with the person signed in
+    elif starting.acquire(blocking=False):
         threading.Thread(target=keep_reminding, daemon=True).start()  # the lock is never released, so this runs once

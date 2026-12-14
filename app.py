@@ -125,6 +125,8 @@ app.config.update(
     GRIEVANCE_OFFICER=os.environ.get("GRIEVANCE_OFFICER") or "[Grievance Officer name]",
     AI_ENABLED=os.environ.get("AI_ENABLED", "").strip().lower() not in ("0", "no", "false", "off"),
     AI_SETTINGS=ai_config.load(),
+    # Some hosts, such as PythonAnywhere, don't let a website use threads. Then replies, emails and due jobs run during a visit instead.
+    BACKGROUND_THREADS=os.environ.get("BACKGROUND_THREADS", "").strip().lower() not in ("0", "no", "false", "off"),
     MAX_CONTENT_LENGTH=64 * 1024,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_HTTPONLY=True,
