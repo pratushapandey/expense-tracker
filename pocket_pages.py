@@ -6,7 +6,7 @@ from flask import flash, g, redirect, render_template, request, url_for
 
 import forecast as ahead
 import reminder_pages
-from app import app, chosen_account, login_required, own_row, parse_amount, parse_date, rupees
+from app import amount_problem, app, chosen_account, login_required, own_row, parse_amount, parse_date, rupees
 from database.db import get_db
 
 SAMPLE = [{"id": None, "name": "Anaya", "amount": 20000, "cadence": "weekly", "days": 2, "left": 34000, "given": 80000,
@@ -30,7 +30,7 @@ def add_pocket():
     name, amount = request.form.get("name", "").strip()[:40], parse_amount(request.form.get("amount"))
     cadence, due = request.form.get("cadence"), parse_date(request.form.get("due"))
     if not name or amount is None or cadence not in ("weekly", "monthly") or not due:
-        flash("Enter a name, an amount and the first day.", "error")
+        flash(amount_problem("Enter a name, an amount and the first day.", request.form.get("amount")), "error")
     else:
         with get_db() as db:
             db.execute("INSERT INTO pockets (user_id, name, amount, cadence, due, due_day) VALUES (?, ?, ?, ?, ?, ?)",
@@ -64,7 +64,7 @@ def spend_pocket(id):
     pocket, amount = own_row("pockets", id), parse_amount(request.form.get("amount"))
     left = get_db().execute("SELECT COALESCE(SUM(amount), 0) FROM pocket_moves WHERE pocket_id = ?", (id,)).fetchone()[0]
     if amount is None:
-        flash("Enter an amount above zero, such as 250 or 99.50.", "error")
+        flash(amount_problem("Enter an amount above zero, such as 250 or 99.50.", request.form.get("amount")), "error")
     elif amount > left:
         flash(f"{pocket['name']} has only {rupees(left)} left.", "error")
     else:

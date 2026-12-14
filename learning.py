@@ -8,10 +8,11 @@ They're trained on the spot from the records, so there's no model file to store,
 """
 
 import math
-import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from statistics import median
+
+from textwords import words_in
 
 
 # ---- Categories ----
@@ -22,7 +23,7 @@ KNOWN = 0.5  # this share of a name's letter groups must have been seen before, 
 
 def grams(name):
     """"uber" gives ^ub, ube, ber, er$. The marks show where a word starts and ends."""
-    return [word[i:i + 3] for word in (f"^{w}$" for w in re.findall(r"[^\W\d_]+", name.casefold())) for i in range(max(1, len(word) - 2))]
+    return [word[i:i + 3] for word in (f"^{w}$" for w in words_in(name)) for i in range(max(1, len(word) - 2))]
 
 
 class Names:

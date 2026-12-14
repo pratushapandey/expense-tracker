@@ -22,6 +22,7 @@ from ai.security import guard
 from ai.model_provider import ModelDown, provider
 from ai.security import approvals
 from app import app, categories, rupees, short_date
+from textwords import words_in
 
 KINDS = [
     ("loan", r"\b(?:loans?|debts?|emis?|dues)\b.*\b(?:clear|pay|close|finish|repay|free|rid|faster|sooner|early)|\b(?:clear|pay off|close|finish|repay|get rid of)\b.*\b(?:loans?|debts?|emis?|dues)\b|debt[- ]free"),
@@ -235,7 +236,7 @@ def read_trip(known, text, asked):
                 known.pop("wishes", None)
             known["place"] = place
             known["name"] = f"Trip to {place}"
-        elif asked == "place" and len(text.split()) <= 4 and re.search(r"[^\W\d]{3}", text):
+        elif asked == "place" and len(text.split()) <= 4 and any(len(word) > 2 for word in words_in(text)):
             known["place"] = text.strip(" .!").title()[:40]
             known["name"] = f"Trip to {known['place']}"
     if not known.get("itinerary"):

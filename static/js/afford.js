@@ -18,7 +18,7 @@
         const paise = readPaise(input.value);
         const asked = ++request;
         $('before-after')?.classList.toggle('is-on', Boolean(paise));
-        if (!paise) { show('info', input.value ? 'Enter an amount above zero.' : 'Type a price or tap one. The page gives you the answer.'); return; }
+        if (!paise) { show('info', input.value ? amountProblem(input.value, 'Enter an amount above zero.') : 'Type a price or tap one. The page gives you the answer.'); return; }
         if (guest) { show('info', 'Press "Check it" to test this against your own budget.'); return; }
         if (ready) {
             const part = (after, before) => (before > 0 ? Math.max(0, after / before) * 100 : 0) + '%';

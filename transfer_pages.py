@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from flask import flash, g, redirect, render_template, request, url_for
 
 import reminder_pages
-from app import app, chosen_account, login_required, own_row, parse_amount, parse_phone, rupees, user_id
+from app import amount_problem, app, chosen_account, login_required, own_row, parse_amount, parse_phone, rupees, user_id
 from database.db import get_db
 
 # The operators' own recharge pages.
@@ -36,7 +36,7 @@ def add_recharge():
     if not number or operator not in OPERATORS:
         flash("Enter a 10-digit Indian mobile number.", "error")
     elif amount is None or days is None or not 1 <= days <= 400:
-        flash("Enter the plan's price and how many days it lasts.", "error")
+        flash(amount_problem("Enter the plan's price and how many days it lasts.", request.form.get("amount")), "error")
     else:
         name = request.form.get("name", "").strip()[:40] or f"{operator} ••{number[-4:]}"
         ends = (today + timedelta(days=days)).isoformat()

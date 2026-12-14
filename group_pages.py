@@ -5,7 +5,7 @@ from datetime import date
 
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
-from app import app, categories, login_required, parse_amount, parse_date, rupees, user_id
+from app import amount_problem, app, categories, login_required, parse_amount, read_day, rupees, user_id
 import reminder_pages
 from database.db import get_db
 
@@ -73,7 +73,7 @@ def add_group():
     people = list(dict.fromkeys(person.strip()[:30] for person in request.form.get("people", "").split(",") if person.strip()))
     text = request.form.get("budget", "").strip()
     if not name or kind not in KINDS or len(people) > 19 or (text and parse_amount(text) is None):
-        flash("Give the group a name, up to 19 other people and a budget above zero, or no budget.", "error")
+        flash(amount_problem("Give the group a name, up to 19 other people and a budget above zero, or no budget.", text), "error")
         return redirect(url_for("groups"))
     with get_db() as db:
         id = db.execute("INSERT INTO groups (owner_id, name, kind, budget, token) VALUES (?, ?, ?, ?, ?)",
@@ -105,17 +105,19 @@ def group(id):
 @login_required
 def add_group_expense(id):
     row, people = my_group(id), [member["id"] for member in members_of(id)]
-    amount, day = parse_amount(request.form.get("amount")), parse_date(request.form.get("date")) or date.today()
+    amount, (day, wrong_day) = parse_amount(request.form.get("amount")), read_day()
     payer, note = request.form.get("paid_by", type=int), request.form.get("note", "").strip()[:60]
     error, shares = None, {}
-    if amount is None or payer not in people or day > date.today():
-        error = "Enter an amount above zero, who paid, and a date that isn't in the future."
+    if amount is None or payer not in people:
+        error = amount_problem("Enter an amount above zero and who paid.", request.form.get("amount"))
+    elif wrong_day:
+        error = wrong_day
     elif request.form.get("how") == "custom":
         for member in people:
             text = request.form.get(f"share_{member}", "").strip()
             share = 0 if not text or text.strip("0.") == "" else parse_amount(text)
             if share is None:
-                error = "One of the shares isn't a valid amount."
+                error = amount_problem("One of the shares isn't a valid amount.", text)
             elif share:
                 shares[member] = share
         if not error and sum(shares.values()) != amount:

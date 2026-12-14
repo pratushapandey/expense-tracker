@@ -14,7 +14,7 @@
             : !/^\d{9,18}$/.test(account) ? ['An account number has 9 to 18 digits.', 'to-account']
             : account !== $('to-again').value.replace(/\s/g, '') ? ["The two account numbers don't match.", 'to-again']
             : !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc()) ? ['An IFSC has 11 characters, such as HDFC0001234.', 'to-ifsc']
-            : !amount ? ['Enter an amount above zero, such as 250 or 99.50.', 'to-amount'] : [];
+            : !amount ? [amountProblem($('to-amount').value, 'Enter an amount above zero, such as 250 or 99.50.'), 'to-amount'] : [];
         $('transfer-error').textContent = error || '';
         $('transfer-error').hidden = !error;
         if (error) { $(box).focus(); return; }

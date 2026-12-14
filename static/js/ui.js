@@ -14,6 +14,12 @@ function readPaise(text) {
     return paise > 0 && paise <= 1e9 ? paise : null;
 }
 
+// Says why an amount was refused: too large isn't the same as not above zero.
+const amountProblem = (text, otherwise) => {
+    const clean = text.replace(/,/g, '').trim();
+    return /^\d+(\.\d*)?$/.test(clean) && Number(clean) > 1e7 ? 'The most you can enter is ₹1,00,00,000 (one crore).' : otherwise;
+};
+
 // An even daily share, rounded down to whole rupees like the server does.
 const perDay = (paise, days) => Math.floor(Math.max(0, paise) / days / 100) * 100;
 

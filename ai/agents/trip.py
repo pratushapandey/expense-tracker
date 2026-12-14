@@ -13,6 +13,7 @@ from ai.agents.base import finding
 from ai.model_provider import ModelDown, provider
 from ai.security import guard
 from app import rupees
+from textwords import words_in
 
 ASKED = re.compile(r"\bit\w{1,6}(?:ary|ery|ries|aries)\b|\b(?:day[- ](?:by|wise|to)|daily)[- ]?(?:day)? ?plan|\bplan\b.{0,30}\b(?:trip|holiday|vacation|tour|travel|honeymoon)\b|\b(?:trip|tour|travel|holiday) plan", re.I)
 CHANGE = re.compile(r"\b(?:add|include|skip|remove|swap|replace|avoid|prefer|instead of|more|less|fewer|no) (?!.*\b(?:months?|money|salary|save|saving|budget|rupees|date|hurry|idea|thanks?)\b)|\b(?:relaxed|adventur|nightlife|vegetarian|kid|child|parents|senior|romantic|honeymoon|beach|temple|trek|shopping)", re.I)
@@ -87,7 +88,7 @@ def curated(info, days):
 def named(one):
     """The plan in words. If it doesn't name any of its places, they're put in front."""
     text, names = " ".join(one["plan"].split()), [" ".join(name.split()) for name in one["places"]]
-    words_ = {word.lower() for name in names for word in re.findall(r"[^\W\d]{4,}", name)}
+    words_ = {word.lower() for name in names for word in words_in(name) if len(word) > 3}
     return text if not words_ or any(word in text.lower() for word in words_) else f"{', '.join(names)}. {text}"
 
 

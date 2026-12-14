@@ -83,7 +83,8 @@ CHAT = {"assistant": {"name": "the assistant", "page": "dashboard"}}
 # Signed-in people without a mobile number can still reach these. Everything else asks for it first.
 NO_PHONE_NEEDED = {"static", "landing", "login", "register", "logout", "account", "settings", "save_details", "set_language", "tutorials", "tutorial", "subtitles",
                    "about", "feedback", "help_centre", "terms", "privacy", "cookies", "delete_account", "security", "freeze", "freeze_code",
-                   "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password", "healthz"}
+                   "sign_out_device", "waiting_sign_in", "answer_sign_in", "stop_reminders", "forgot_password", "reset_password", "healthz",
+                   "robots", "sitemap", "favicon"}
 INDIA = timezone(timedelta(hours=5, minutes=30))
 ACCOUNT_KINDS = ("Bank account", "Credit card")
 MAX_AMOUNT = 10_000_000_00  # one crore rupees, in paise
@@ -189,6 +190,15 @@ def parse_phone(text):
     return digits if re.fullmatch(r"[6-9]\d{9}", digits, re.ASCII) else None
 
 
+def amount_problem(otherwise, *texts):
+    """What to tell someone whose amount was refused. A number that's too large isn't "below zero", so it gets its own message."""
+    for text in texts:
+        plain = (text or "").replace(",", "").strip()
+        if re.fullmatch(r"\d+(\.\d*)?", plain, re.ASCII) and Decimal(plain) * 100 > MAX_AMOUNT:
+            return "The most you can enter is ₹1,00,00,000 (one crore)."
+    return otherwise
+
+
 def optional_threshold(text):
     """(amount, valid) for a box that may be left empty."""
     if not (text or "").strip():
@@ -202,6 +212,16 @@ def parse_date(text):
         return date.fromisoformat(text or "")
     except ValueError:
         return None
+
+
+def read_day(future="The date can't be in the future."):
+    """(day, error) from a form. Only a form without a date box means today: a date we can't read is never swapped for another one."""
+    if (text := request.form.get("date")) is None:
+        return date.today(), None
+    day = parse_date(text.strip())
+    if day is None or day.year < 2000:
+        return None, "Enter a real date from the year 2000 onwards."
+    return (None, future) if day > date.today() else (day, None)
 
 
 def csrf_token():
@@ -422,13 +442,13 @@ def read_expense():
     """Read the expense form. Returns (values, error)."""
     amount = parse_amount(request.form.get("amount"))
     category = request.form.get("category")
-    day = parse_date(request.form.get("date")) or date.today()
+    day, wrong_day = read_day()
     if amount is None:
-        return None, "Enter an amount above zero, such as 250 or 99.50."
+        return None, amount_problem("Enter an amount above zero, such as 250 or 99.50.", request.form.get("amount"))
     if category not in categories():
         return None, "Choose a category."
-    if day > date.today():
-        return None, "The date can't be in the future."
+    if wrong_day:
+        return None, wrong_day
     return {"amount": amount, "category": category, "date": day.isoformat(),
             "note": request.form.get("note", "").strip()[:80], "tags": read_tags(request.form.get("tags", ""))}, None
 
@@ -729,7 +749,7 @@ def check():
     if g.user is None:
         return jsonify(level="info", message="Sign in to check this against your budget.")
     if amount is None:
-        return jsonify(level="info", message="Enter an amount above zero."), 400
+        return jsonify(level="info", message=amount_problem("Enter an amount above zero.", request.args.get("amount"))), 400
     summary = month_summary()
     if summary is None:
         return jsonify(level="info", message="Set a monthly budget to check this.")
@@ -805,7 +825,7 @@ def limits():
         amounts = {name: parse_amount(text) for name, text in texts.items() if text}
         monthly = parse_amount(request.form.get("monthly_budget"))
         if monthly is None or None in amounts.values():
-            flash("Enter amounts above zero. Leave a category empty for no limit.", "error")
+            flash(amount_problem("Enter amounts above zero. Leave a category empty for no limit.", request.form.get("monthly_budget"), *texts.values()), "error")
         else:
             with db:
                 db.execute("UPDATE users SET monthly_budget = ? WHERE id = ?", (monthly, g.user["id"]))
@@ -833,7 +853,7 @@ def set_budget():
     """Set only the monthly amount, leaving category limits alone."""
     monthly = parse_amount(request.form.get("monthly_budget"))
     if monthly is None:
-        flash("Enter a monthly budget above zero.", "error")
+        flash(amount_problem("Enter a monthly budget above zero.", request.form.get("monthly_budget")), "error")
     else:
         save_monthly_budget(monthly)
     return redirect(url_for("safe_to_spend"))
@@ -967,7 +987,7 @@ def add_bill():
     amount = parse_amount(request.form.get("amount"))
     due_day = request.form.get("due_day", type=int)
     if not name or amount is None or due_day is None or not 1 <= due_day <= 31:
-        flash("Enter the bill's name, amount and a due day from 1 to 31.", "error")
+        flash(amount_problem("Enter the bill's name, amount and a due day from 1 to 31.", request.form.get("amount")), "error")
     else:
         save_bill(name, amount, due_day)
         flash(f"{name} added. It's now set aside from your budget.")
@@ -1197,7 +1217,7 @@ def set_balance():
     text = request.form.get("balance", "").strip()
     balance = 0 if re.fullmatch(r"0+(\.0{1,2})?", text) else parse_amount(text)
     if balance is None:
-        flash("Enter your balance, such as 18500. Use 0 if it's empty.", "error")
+        flash(amount_problem("Enter your balance, such as 18500. Use 0 if it's empty.", text), "error")
     else:
         with get_db() as db:
             db.execute("UPDATE users SET balance = ?, balance_date = ? WHERE id = ?",
@@ -1225,13 +1245,13 @@ def monthly_totals(table, today, count):
 
 
 def read_income():
-    amount, day = parse_amount(request.form.get("amount")), parse_date(request.form.get("date")) or date.today()
+    amount, (day, wrong_day) = parse_amount(request.form.get("amount")), read_day()
     if amount is None:
-        return None, "Enter an amount above zero, such as 25000."
+        return None, amount_problem("Enter an amount above zero, such as 25000.", request.form.get("amount"))
     if request.form.get("source") not in INCOME_SOURCES:
         return None, "Choose where the money came from."
-    if day > date.today():
-        return None, "The date can't be in the future."
+    if wrong_day:
+        return None, wrong_day
     return {"amount": amount, "source": request.form["source"], "date": day.isoformat(),
             "note": request.form.get("note", "").strip()[:80]}, None
 
@@ -1373,8 +1393,8 @@ def add_goal():
     name, target = request.form.get("name", "").strip()[:40], parse_amount(request.form.get("target"))
     due = parse_date(request.form.get("due"))
     if not name or target is None:
-        flash("Give your goal a name and a target above zero.", "error")
-    elif due and due <= date.today():
+        flash(amount_problem("Give your goal a name and a target above zero.", request.form.get("target")), "error")
+    elif (request.form.get("due") or "").strip() and (due is None or due <= date.today()):
         flash("Choose a date in the future, or leave it empty.", "error")
     else:
         save_goal(name, target, due)
@@ -1390,7 +1410,7 @@ def move_goal_money(id):
     saved = next(found["saved"] for found in goals_so_far() if found["id"] == id)
     taking = request.form.get("direction") == "out"
     if amount is None:
-        flash("Enter an amount above zero.", "error")
+        flash(amount_problem("Enter an amount above zero.", request.form.get("amount")), "error")
     elif taking and amount > saved:
         flash(f"{goal['name']} only has {rupees(saved)} in it.", "error")
     else:
@@ -1471,6 +1491,7 @@ import money_pages as money  # noqa: E402
 import pocket_pages  # noqa: E402, F401
 import reminder_pages  # noqa: E402
 import score_pages  # noqa: E402, F401
+import seo  # noqa: E402, F401
 import scams  # noqa: E402, F401
 import security_pages  # noqa: E402, F401
 import settings_pages  # noqa: E402, F401

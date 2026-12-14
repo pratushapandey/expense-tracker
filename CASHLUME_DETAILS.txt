@@ -504,6 +504,9 @@ Python packages
   budget.py            Works out what is safe to spend
   forecast.py          Finds repeating payments and forecasts the balance
   learning.py          The machine learning models
+  textwords.py         Splits names into words in any script
+  scam_words.py        The scam checker's tricks in Indian languages
+  seo.py               Page descriptions, sitemap and link previews
   ml_report.py         Measures those models
   smart.py             Remembers categories for names
   scams.py             Scam checker
@@ -640,7 +643,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 506 automatic tests, all passing on 14 December 2026.
+  - 564 automatic tests, all passing on 14 December 2026.
   - The AI answered all 150 fixed questions correctly on the same day, in nine
     languages and in Hindi typed in English letters.
   - The main pages were checked in Chrome at computer and phone sizes, in

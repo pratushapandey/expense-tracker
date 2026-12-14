@@ -8,6 +8,7 @@ import re
 from flask import flash, g, redirect, render_template, request, url_for
 
 from ai.model_provider import ModelDown, provider
+import scam_words
 from ai.security import guard
 from app import allowed, app, count_attempt
 
@@ -31,6 +32,7 @@ SIGNS = [
     (1, r"https?://|\bwww\.|\b[\w-]+\.(?:xyz|top|club|online|site|live|link|info|shop|vip|icu|buzz)\b", "It has a link", "Open the company's app or type its address instead of pressing the link."),
     (1, r"(?:call|contact|whats ?app|dial|message)\b[^.!?\n]{0,30}(?:\+?91[- ]?)?\b[6-9]\d{4}[- ]?\d{5}\b", "It asks you to contact a mobile number", "Banks and offices don't normally use personal mobile numbers. Find the number yourself."),
 ]
+WHY = {what: why for _, _, what, why in SIGNS}
 SIGNS = [(weight, re.compile(pattern, re.I), what, why) for weight, pattern, what, why in SIGNS]
 WARNS = re.compile(rf"{NOT}\b(?:share|disclose|give|tell|send|forward|enter)\b[^.!?\n]*", re.I)  # "Do not share your OTP" is good advice, not a sign
 SECOND = """Someone in India pasted a message they received. Is it a trick to get their money or details? Reply in JSON.
@@ -49,7 +51,10 @@ STEPS = ("Already paid or shared a code? Call 1930 and your bank straight away."
 def rules(text):
     text = re.sub(r"[​-‏⁠﻿]", "", text)
     plain = WARNS.sub(" ", text)
-    return [(weight, what, why) for weight, pattern, what, why in SIGNS if pattern.search(plain)]
+    signs = {what: weight for weight, pattern, what, _ in SIGNS if pattern.search(plain)}
+    for weight, what in scam_words.found(text):  # the same tricks in Indian languages, never counted twice
+        signs[what] = max(weight, signs.get(what, 0))
+    return [(weight, what, WHY[what]) for what, weight in signs.items()]
 
 
 def check(text, ask_model=True):
@@ -67,6 +72,8 @@ def check(text, ask_model=True):
         except (ModelDown, AttributeError):
             pass
     title, advice = LEVELS[level]
+    if level == "none" and not text.isascii() and re.search(r"[^\W\d_a-zA-Z]", text):
+        advice = "I know fewer tricks in this language than in English, so this doesn't prove it's safe. If it asks for money, a code or a link, check another way first."
     return {"level": level, "title": title, "advice": advice, "signs": [(what, why) for _, what, why in signs]}
 
 

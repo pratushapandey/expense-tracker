@@ -2413,5 +2413,9 @@ window.PHRASES = {
     "You spend differently on different days of the week, so it uses that.": "আপনি সপ্তাহের আলাদা দিনে আলাদা খরচ করেন, তাই এটি সেটাই ব্যবহার করে।",
     "Your spending has changed lately, so newer days count for more.": "সম্প্রতি আপনার খরচ বদলেছে, তাই নতুন দিনগুলো বেশি গুরুত্ব পায়।",
     "Tested on {} past stretches of five days. It was off by about {}, when you usually spend {}.": "পাঁচ দিনের {1}টি পুরোনো অংশে যাচাই করা হয়েছে। গড়ে {2} তফাত ছিল, যেখানে আপনি সাধারণত {3} খরচ করেন।",
-    "Change a category when it's wrong, and it learns from that.": "বিভাগ ভুল হলে বদলে দিন, এটি তা থেকে শেখে।"
+    "Change a category when it's wrong, and it learns from that.": "বিভাগ ভুল হলে বদলে দিন, এটি তা থেকে শেখে।",
+    "The most you can enter is ₹1,00,00,000 (one crore).": "আপনি সর্বোচ্চ ₹1,00,00,000 (এক কোটি) লিখতে পারেন।",
+    "Enter a real date from the year 2000 onwards.": "২০০০ সাল বা তার পরের একটি সঠিক তারিখ দিন।",
+    "Enter an amount above zero and who paid.": "শূন্যের বেশি টাকার অঙ্ক দিন এবং কে দিয়েছেন তা বেছে নিন।",
+    "I know fewer tricks in this language than in English, so this doesn't prove it's safe. If it asks for money, a code or a link, check another way first.": "এই ভাষার কৌশলগুলো আমি ইংরেজির চেয়ে কম জানি, তাই এটি নিরাপদ হওয়ার প্রমাণ নয়। টাকা, কোড বা লিংক চাইলে আগে অন্যভাবে যাচাই করুন।"
 };

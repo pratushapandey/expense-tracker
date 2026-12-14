@@ -5,7 +5,7 @@ from datetime import date
 from flask import flash, g, redirect, render_template, request, url_for
 
 import budget
-from app import app, login_required, parse_date, user_accounts, user_id
+from app import app, login_required, read_day, user_accounts, user_id
 from database.db import get_db
 
 BANDS = ((750, "Strong"), (700, "Good"), (650, "Fair"), (300, "Needs work"))
@@ -41,11 +41,11 @@ def credit_score():
 @app.route("/cibil-score/add", methods=["POST"])
 @login_required
 def add_score():
-    score, day = request.form.get("score", type=int), parse_date(request.form.get("date"))
+    score, (day, wrong_day) = request.form.get("score", type=int), read_day()
     if score is None or not 300 <= score <= 900:
         flash("A CIBIL score is a number from 300 to 900.", "error")
-    elif not day or day > date.today():
-        flash("The date can't be in the future.", "error")
+    elif wrong_day:
+        flash(wrong_day, "error")
     else:
         with get_db() as db:
             db.execute("INSERT OR REPLACE INTO scores VALUES (?, ?, ?)", (g.user["id"], day.isoformat(), score))

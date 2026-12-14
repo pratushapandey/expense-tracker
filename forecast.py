@@ -1,8 +1,9 @@
 """Finds payments that repeat and estimates the balance ahead. Amounts are whole paise."""
 
-import re
 from calendar import monthrange
 from datetime import date, timedelta
+
+from textwords import words_in
 
 HORIZON = 30  # days ahead
 # name: (shortest gap, longest gap, payments needed, times a year)
@@ -26,7 +27,7 @@ def add_months(day, count, anchor=None):
 
 def key_for(name):
     """"Netflix Dec 2026" and "netflix" are the same payment."""
-    words = re.sub(r"[\W\d_]+", " ", name.casefold()).split()
+    words = words_in(name)
     return " ".join([word for word in words if word not in MONTHS] or words)
 
 

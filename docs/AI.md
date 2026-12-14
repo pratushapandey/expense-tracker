@@ -222,3 +222,9 @@ It uses made-up records in a temporary folder. It checks fixed wording, tools an
 `flask ml-report` measures them on made-up data, and the Health score page shows each person their own results. The names in `ml_report.py` weren't used to choose settings. Write new ones if you tune against them.
 
 Limits: the spending in the report is simulated, so real results will differ. The forecast needs about seven weeks of records before it tests itself.
+
+## Indian scripts
+
+Python's `\w` leaves out vowel signs, so names in Indian scripts used to fall into pieces: "खाना" became "ख" and "न". `textwords.words_in` keeps them, and everything that compares names uses it. English letters and Indian scripts have separate category models, so words in one can't change guesses in the other.
+
+`scam_words.py` gives the scam checker the same tricks in eight Indian languages, and in Hindi typed in English letters. Each trick is two lists of words that must appear together, in either order. The lists haven't been checked by native speakers, so a clean result in these languages says it proves less.

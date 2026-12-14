@@ -27,6 +27,7 @@ from ai.security import audit, guard  # noqa: E402
 from ai.services import documents  # noqa: E402
 from ai.tools.registry import ToolError  # noqa: E402
 from database.db import get_db  # noqa: E402
+from textwords import words_in  # noqa: E402
 
 AGENTS = {"finance": finance.run, "budget": budget_agent.run, "forecast": forecast_agent.run, "reporting": reporting.run,
           "document": document.run, "automation": automation.run,
@@ -95,8 +96,8 @@ def check(state, config):
 
 def forget_one(about):
     """Deletes one memory, only when the person's own words fit exactly one."""
-    wanted = {word for word in re.findall(r"[^\W_]{3,}", about.lower()) if word not in ("that", "the", "about", "what", "said", "told", "you", "want", "and")}
-    fits = [item for item in store.everything() if wanted and wanted <= set(re.findall(r"[^\W_]{3,}", item["text"].lower()))]
+    wanted = {word for word in (*words_in(about), *re.findall(r"\d{3,}", about)) if len(word) > 2 and word not in ("that", "the", "about", "what", "said", "told", "you", "want", "and")}
+    fits = [item for item in store.everything() if wanted and wanted <= {*words_in(item["text"]), *re.findall(r"\d{3,}", item["text"])}]
     if len(fits) == 1 and store.delete(fits[0]["id"]):
         return f"I've forgotten this: {fits[0]['text']}."
     return "More than one thing fits that. Delete the one you mean under Memory, on the Money AI Team page." if fits else "I'm not remembering anything like that. Ask: what do you remember about me?"

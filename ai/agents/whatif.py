@@ -7,6 +7,7 @@ from ai.agents import words
 from ai.agents.base import Job, finding
 from ai.agents.budget_agent import monthly_income, set_aside, usual_month
 from app import categories, rupees
+from textwords import words_in
 
 IF = r"\b(?:what (?:if|happens if|would happen if|happens when)|if|suppose|imagine|say)\b"
 STOP = r"\b(?:cancel(?:led|ling)?|stop(?:ped)?(?: paying(?: for)?| buying| spending on)?|drop(?:ped)?|quit|end(?:ed)?|get rid of|give up|gave up|unsubscribe from)\b"
@@ -29,8 +30,8 @@ def asked(text):
 def named(text, items):
     """The payment they mean. The longest name wins, so "Phone EMI" isn't taken for "Phone"."""
     for item in sorted(items, key=lambda item: -len(item["name"])):
-        first = next((word for word in re.findall(r"[^\W\d_]{3,}", item["name"])), None)
-        if re.search(rf"\b{re.escape(item['name'])}\b", text, re.I) or first and re.search(rf"\b{re.escape(first)}\b", text, re.I):
+        first = next((word for word in words_in(item["name"]) if len(word) > 2), None)
+        if re.search(rf"\b{re.escape(item['name'])}\b", text, re.I) or first and first in words_in(text):
             return item
     return None
 

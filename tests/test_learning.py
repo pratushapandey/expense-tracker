@@ -27,7 +27,7 @@ def test_a_choice_teaches_and_a_new_choice_unteaches():
     assert smart.guess("Bluetokai roasters", known, MINE) == ("Food", "learned")
     known.choose("blue tokai roastery", "Shopping")
     assert smart.guess("Bluetokai roasters", known, MINE) == ("Shopping", "learned")
-    assert min(min(counts.values(), default=0) for counts in known.model.grams.values()) >= 0
+    assert min(min(counts.values(), default=0) for counts in known.models[True].grams.values()) >= 0
 
 
 def test_the_past_is_never_guessed_with_later_knowledge():

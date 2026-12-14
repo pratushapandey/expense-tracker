@@ -10,7 +10,7 @@ import forecast as ahead
 import insights as maths
 import learning
 import smart
-from app import (all_spending, app, categories, category_limits, expenses_between, goals_so_far, login_required, monthly_totals, own_row,
+from app import (all_spending, amount_problem, app, categories, category_limits, expenses_between, goals_so_far, login_required, monthly_totals, own_row,
                  parse_amount, repeating, rupees, user_id, with_live_values)
 from database.db import get_db
 
@@ -183,7 +183,7 @@ def add_holding():
     limit, limit_ok = optional_amount(request.form.get("credit_limit"))
     rate, due = parse_rate(request.form.get("rate")), request.form.get("due_day", type=int)
     if kind not in OWNED + OWED or not (value_ok and monthly_ok and limit_ok) or not request.form.get("value", "").strip():
-        flash("Choose a type and enter its value, such as 50000.", "error")
+        flash(amount_problem("Choose a type and enter its value, such as 50000.", *(request.form.get(box) for box in ("value", "monthly", "credit_limit"))), "error")
     elif rate is None:
         flash("Enter interest as a yearly percentage up to 60, such as 10.5.", "error")
     else:
@@ -207,7 +207,7 @@ def update_holding(id):
     item = own_row("holdings", id)
     value, valid = optional_amount(request.form.get("value"))
     if not valid or not request.form.get("value", "").strip():
-        flash("Enter the new value, or 0 if it's cleared.", "error")
+        flash(amount_problem("Enter the new value, or 0 if it's cleared.", request.form.get("value")), "error")
     else:
         with get_db() as db:
             set_value(db, id, value)

@@ -7,7 +7,7 @@ from math import asin, cos, radians, sin, sqrt
 from flask import flash, g, jsonify, redirect, render_template, request, url_for
 
 import forecast as ahead
-from app import ACCOUNT_KINDS, app, login_required, own_row, parse_date, read_place, parse_amount, rupees, user_accounts, user_id
+from app import ACCOUNT_KINDS, app, login_required, own_row, amount_problem, read_day, read_place, parse_amount, rupees, user_accounts, user_id
 from database.db import get_db
 from money_pages import optional_amount, save_history
 
@@ -81,7 +81,7 @@ def add_account():
     elif re.search(r"\d[\d -]{9,}", f"{bank} {name}") or last4 and not re.fullmatch(r"\d{4}", last4, re.ASCII):
         flash("Enter only the last 4 digits. Please don't type a full card or account number here.", "error")
     elif not (value_ok and limit_ok) or not form.get("value", "").strip():
-        flash("Enter the amount, such as 18500. Use 0 if it's empty.", "error")
+        flash(amount_problem("Enter the amount, such as 18500. Use 0 if it's empty.", form.get("value"), form.get("credit_limit")), "error")
     elif card and due and not (re.fullmatch(r"\d{1,2}", due, re.ASCII) and 1 <= int(due) <= 31):
         flash("The due day is a number from 1 to 31.", "error")
     else:
@@ -102,11 +102,13 @@ def move_money():
     """Money between the person's own accounts, such as paying a card bill. It is neither income nor an expense."""
     mine = {item["id"]: item for item in user_accounts()}
     start, end = (mine.get(request.form.get(side, type=int)) for side in ("from", "to"))
-    amount, day = parse_amount(request.form.get("amount")), parse_date(request.form.get("date")) or date.today()
+    amount, (day, wrong_day) = parse_amount(request.form.get("amount")), read_day()
     if not start or not end or start["id"] == end["id"]:
         flash("Choose two different accounts.", "error")
-    elif amount is None or day > date.today():
-        flash("Enter an amount above zero and a date that isn't in the future.", "error")
+    elif amount is None:
+        flash(amount_problem("Enter an amount above zero.", request.form.get("amount")), "error")
+    elif wrong_day:
+        flash(wrong_day, "error")
     else:
         with get_db() as db:
             db.execute("INSERT INTO transfers (user_id, from_id, to_id, amount, date) VALUES (?, ?, ?, ?, ?)",
