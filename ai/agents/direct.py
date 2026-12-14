@@ -286,7 +286,34 @@ def the_story(text, task):
             *(finding("record", line) for line in told["lines"][1:]), finding("suggestion", told["try"][0])]
 
 
+def saving_plan(text, task):
+    """"A savings plan for six months", with no amount: what could be kept, worked out from their own months."""
+    job, today = Job("budget", "", task), date.today()
+    income, usual = monthly_income(Job("finance", "", task)), usual_month(job)
+    if not income or not usual["months"]:
+        return [finding("note", "I need one full month of income and spending logged to plan this. Or tell me the goal, such as: I want to save ₹50,000 in 6 months.")]
+    when = words.day(re.sub(r"\b(?:the )?next (?=\d)", "in ", re.sub(r"\bfor (?=the next|\d)", "in ", text)), today)
+    months = max(1, (when.year - today.year) * 12 + when.month - today.month) if when and when > today else 6
+    goals = set_aside(job)
+    spare = (income - usual["total"] - goals) // 10000 * 10000
+    if spare <= 0:
+        return [finding("estimate", f"Nothing is left to save yet: {rupees(income)} comes in, and a usual month costs {rupees(usual['total'])}" + (f" plus {rupees(goals)} for your goals." if goals else ".")), *what_to_cut(text, task)]
+    safe = max(10000, spare * 8 // 10 // 10000 * 10000)
+    return [finding("suggestion", f"Save {rupees(safe)} a month for {months} month{'' if months == 1 else 's'}, and you'd have about {rupees(safe * months)}. Move it on the day your money comes in."),
+            finding("estimate", f"You could keep up to about {rupees(spare)} a month. I left a fifth of that free for surprises.", {"head": ["Each month", "Amount"], "rows": [
+                ["Comes in", rupees(income)], ["Usual spending, with bills", rupees(usual["total"])], *([["Your other goals", rupees(goals)]] if goals else []), ["This plan", rupees(safe)], ["Still free", rupees(income - usual["total"] - goals - safe)]]}),
+            finding("suggestion", "Money AI Team can set this up for you to approve.", goal=f"I want to save {rupees(safe * months)} in {months} months")]
+
+
+def close_account(text, task):
+    return [finding("note", "You can delete your Cashlume account yourself on the Account page. Download your data first, because it can't be undone. I can't do it for you, and I can't do anything at your bank.")]
+
+
 QUESTIONS = [
+    (r"\bhow\b.*\b(?:close|delete|deactivate|remove) my (?:cashlume )?account\b", close_account),
+    (r"\bsavings? plan\b(?!.*(?:₹|\brs\b|\d{3}))", saving_plan),
+    (r"\b(?:which|what) category\b.*\b(?:highest|most|biggest|largest|top)\b", where_it_goes),
+    (r"\bhow (?:is|are) my .*\bgoals?\b", goals_on_track),
     (r"\b(?:monthly|month'?s|money|my) story\b|\bstory of (?:my|the|this|last) month\b|\bwhy (?:did|have|am|do) i (?:spen[dt]|spending) (?:so much|more|less)\b|\bwhat(?:'s| has| is)? changed (?:this|last|in|from) \w+", the_story),
     (r"\bhow (?:long|many months)\b.*\b(?:savings?|money)\b.*\b(?:last|survive)\b|\b(?:lose|lost) my job\b|\bhow (?:long|many months) can i survive\b", how_long),
     (r"\bsavings? rate\b|\bwhat (?:percent(?:age)?|share|part|%) .*\bsav", savings_rate),

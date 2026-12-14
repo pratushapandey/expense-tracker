@@ -22,7 +22,7 @@ from ai.agents.base import Job, finding  # noqa: E402
 from ai import guide, knowledge  # noqa: E402
 from ai.memory import store  # noqa: E402
 from ai.model_provider import ModelDown, provider  # noqa: E402
-from ai.orchestration import router  # noqa: E402
+from ai.orchestration import router, understand  # noqa: E402
 from ai.security import audit, guard  # noqa: E402
 from ai.services import documents  # noqa: E402
 from ai.tools.registry import ToolError  # noqa: E402
@@ -51,7 +51,8 @@ Use the knowledge below first when it fits. You can't see their figures here, so
 
 
 class State(TypedDict, total=False):
-    question: str
+    question: str     # as it was typed
+    asked: str        # the same in English, with what a follow-up leaves out
     history: list
     memories: list
     agent: str        # one the person chose, instead of the router
@@ -82,12 +83,27 @@ def check(state, config):
         return {"answer": refused[1], "by": "refused", "agents": []}
     if guard.suspicious(question):
         audit.log("A message looked like an attempt to change the rules", kind="security", task=task)
-        return {"plain": True}
-    return {"plain": False}
+        return {"plain": True, "asked": question}
+    step(task, "Thinking")
+    on_file = documents.about(question) and documents.attached(task)  # a document does its own translating
+    asked = question if state.get("agent") == "team" or on_file else understand.understood(question, state["history"])
+    if asked != question and (refused := guard.forbidden(asked)):
+        audit.log("Refused a request", refused[0], kind="security", task=task)
+        return {"answer": refused[1], "by": "refused", "agents": []}
+    return {"plain": guard.suspicious(asked), "asked": asked}
+
+
+def forget_one(about):
+    """Deletes one memory, only when the person's own words fit exactly one."""
+    wanted = {word for word in re.findall(r"[^\W_]{3,}", about.lower()) if word not in ("that", "the", "about", "what", "said", "told", "you", "want", "and")}
+    fits = [item for item in store.everything() if wanted and wanted <= set(re.findall(r"[^\W_]{3,}", item["text"].lower()))]
+    if len(fits) == 1 and store.delete(fits[0]["id"]):
+        return f"I've forgotten this: {fits[0]['text']}."
+    return "More than one thing fits that. Delete the one you mean under Memory, on the Money AI Team page." if fits else "I'm not remembering anything like that. Ask: what do you remember about me?"
 
 
 def route(state, config):
-    question = state["question"]
+    question = state["asked"]
     if state.get("agent") == "team":  # Money AI Team has its own conversation, and follows it from start to finish
         return {"agents": ["team"], "memories": []}
     if found := re.search(r"^\W*(?:please |can you )*remember (?:that |this:? |my )?(.+)", question, re.I | re.S):
@@ -95,23 +111,26 @@ def route(state, config):
             return {"answer": f"I'll remember this: {store.save(found[1])}. You can delete it under Memory.", "by": "rules", "agents": []}
         except store.NotSaved as problem:
             return {"answer": str(problem), "by": "rules", "agents": []}
+    if (found := re.search(r"^\W*(?:please |can you )*forget (?:about |that |what i said about |my )*(.+)", question, re.I | re.S)) and not re.match(r"(?:it|this|everything|all)\b", found[1], re.I):
+        return {"answer": forget_one(found[1]), "by": "rules", "agents": []}
     if re.search(r"\bwhat (?:do|did) you (?:remember|know) about me\b|\bwhat do you remember\b", question, re.I):
         kept = store.everything()
         return {"answer": "You asked me to remember:\n" + "\n".join(f"- {item['text']}" for item in kept[:20]) if kept else
                 "I haven't been asked to remember anything yet. Say: remember that I get paid on the 1st.", "by": "rules", "agents": []}
-    if not state.get("agent") and not state["plain"] and (document := documents.attached(task_of(config))) and documents.about(question):
+    if not state.get("agent") and not state["plain"] and (document := documents.attached(task_of(config))) and (documents.about(state["question"]) or documents.about(question)):
         step(task_of(config), "Reading your document")
-        found = documents.answer(document, question)
+        found = documents.answer(document, state["question"])
         steps.write("assistant", "Answered from a document", f"task {task_of(config)}")
         return {"answer": "\n".join(item["text"] for item in found), "by": "rules", "agents": [], "findings": found}
     # How Cashlume itself works. No records and no model are needed.
     last = next((turn["content"] for turn in reversed(state["history"]) if turn["role"] == "assistant"), "")
+    if not state.get("agent") and last.startswith(automation.READY) and planner.GO_AHEAD.search(question):
+        return {"answer": "To go ahead, press Approve above. I can't take a message as approval, so nothing has changed yet.", "by": "rules", "agents": []}
     before = next(((slug, 1 if last == item[2] else 2) for slug, item in guide.TOPICS.items() if last and (last == item[2] or item[3] in last)), None)
     if not state.get("agent") and not (guide.explains(question) and knowledge.general(question)) and (before and guide.CONFUSED.search(question) and not guide.topic(question) or guide.explains(question)):
         text, slug, _, _ = guide.answer(question, before, True)
         steps.write("assistant", f"Explained {slug or 'something'}", f"task {task_of(config)}")
         return {"answer": text, "by": "guide", "agents": []}
-    step(task_of(config), "Thinking")
     if not state.get("agent") and not automation.is_action(question) and (found := sums.answer(question)):
         return {"answer": found[0]["text"], "by": "rules", "agents": []}
     if not state.get("agent") and (found := research.direct(question, task_of(config))):
@@ -144,16 +163,16 @@ def earlier(history):
 def work(state, config):
     """Run the next agent. One that fails twice is reported, and the others still run."""
     task, (agent, *rest) = task_of(config), state["agents"]
-    if agent == "general" and planner.about_them(state["question"]) and not router.is_advice(state["question"]) and not state["plain"] and provider().available():
+    if agent == "general" and planner.about_them(state["asked"]) and not router.is_advice(state["asked"]) and not state["plain"] and provider().available():
         step(task, "Looking through your records")  # no helper has a fixed answer, so a model words one from their records
-        return {"agents": rest, "ran": state.get("ran", []) + ["team"], "findings": planner.talk(Job("team", state["question"], task, history=state.get("history", [])), {})}
+        return {"agents": rest, "ran": state.get("ran", []) + ["team"], "findings": planner.talk(Job("team", state["asked"], task, history=state.get("history", [])), {})}
     if agent == "general":
         return {"agents": rest, "by": "general"}
     step(task, DOING[agent], agent)
     for attempt in (1, 2):
-        job = Job(agent, state["question"], task, history=state.get("history", []))
+        job = Job(agent, state["asked"], task, history=state.get("history", []))
         try:
-            if agent == "finance" and not state.get("agent") and not state.get("findings") and (found := direct.answer(state["question"], task)):
+            if agent == "finance" and not state.get("agent") and not state.get("findings") and (found := direct.answer(state["asked"], task)):
                 break
             found = AGENTS[agent](job)
             break
@@ -183,8 +202,8 @@ def answer(state, config):
     if not findings and not general:
         return {"answer": HELLO, "by": "rules"}
     plain = "\n".join(item["text"] for item in findings if not item["table"] or item["kind"] != "note") or HELLO
-    passages = knowledge.search(state["question"]) if general else []
-    online = research.passages(state["question"], task) if general and not state["plain"] and not (passages and passages[0]["score"] >= 1.2) else []
+    passages = knowledge.search(state["asked"]) if general else []
+    online = research.passages(state["asked"], task) if general and not state["plain"] and not (passages and passages[0]["score"] >= 1.2) else []
     if online and not provider().available():
         return {"answer": f"{online[0]['text']}\n{research.credit(online[:1])['text']}", "by": "rules"}
     passages = [*online, *passages]
@@ -205,7 +224,7 @@ def answer(state, config):
         reply = knowledge.unlabelled(reply)
     except ModelDown:
         return {"answer": passages[0]["text"] if passages else plain, "by": "rules"}
-    if problem := security.problem(reply, f"{facts}\n{state['question']}\n{known}", general):
+    if problem := security.problem(reply, f"{facts}\n{state['question']}\n{state['asked']}\n{known}", general):
         audit.log("Didn't use the model's wording", problem, kind="security", agent="security", task=task)
         return {"answer": passages[0]["text"] if passages else plain, "by": "rules"}
     if online:

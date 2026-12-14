@@ -6,7 +6,7 @@ from datetime import date
 import budget
 from ai.agents import words
 from ai.agents.base import finding
-from app import month_summary, rupees
+from app import categories, month_summary, rupees
 
 
 def round_up(paise):
@@ -112,7 +112,12 @@ def run(job):
             f"you're {rupees(-status['left'])} over." if over else f"{rupees(status['left'])} is left.")))
     else:
         found.append(finding("note", "You haven't set a monthly budget yet."))
+    named = words.category(ask, categories())
+    if named and not any(row["category"] == named for row in status["limits"]):
+        found.append(finding("note", f"{named} has no limit of its own. To add one, say: limit {named} to ₹5,000."))
     for row in status["limits"]:
+        if row["category"] == named and row["spent"] * 5 < row["limit"] * 4:
+            found.append(finding("record", f"{named} has used {rupees(row['spent'])} of its {rupees(row['limit'])} limit."))
         if row["spent"] > row["limit"]:
             found.append(finding("record", f"{row['category']} is {rupees(row['spent'] - row['limit'])} over its {rupees(row['limit'])} limit."))
         elif row["spent"] * 5 >= row["limit"] * 4:

@@ -98,6 +98,9 @@ def spending(job, ask, today):
     if re.search(r"transactions?|list|show|biggest|largest|most|top|where", ask) or category:
         found.append(finding("record", "The largest:", {"head": ["Date", "What", "Category", "Amount"], "rows": [
             [short_date(row["date"]), row["name"], row["category"], rupees(row["amount"])] for row in data["largest"]]}))
+    if re.search(r"\b(?:biggest|largest|highest)\b", ask):
+        top = data["largest"][0]
+        found.insert(0, finding("record", f"Your biggest was {top['name']}: {rupees(top['amount'])} on {short_date(top['date'])}."))
     # The same stretch of time just before, so half a month is compared with half a month.
     if label == "this month":
         last = (start - timedelta(days=1)).replace(day=1)

@@ -2295,5 +2295,19 @@ window.PHRASES = {
     "Voice isn't set up on this site.": "इस साइट पर आवाज़ की सुविधा चालू नहीं है।",
     "After that, only your password is needed to sign in.": "उसके बाद साइन इन के लिए सिर्फ़ पासवर्ड चाहिए होगा।",
     "This also turns off Tap the number.": "इससे \"नंबर दबाएँ\" भी बंद हो जाएगा।",
-    "Check your email once to get recovery codes, in case you can't open it later.": "रिकवरी कोड पाने के लिए एक बार अपना ईमेल जाँचें, ताकि बाद में ईमेल न खुले तब भी काम चले।"
+    "Check your email once to get recovery codes, in case you can't open it later.": "रिकवरी कोड पाने के लिए एक बार अपना ईमेल जाँचें, ताकि बाद में ईमेल न खुले तब भी काम चले।",
+    "To go ahead, press Approve above. I can't take a message as approval, so nothing has changed yet.": "आगे बढ़ने के लिए ऊपर मंज़ूर करें दबाएँ। मैं संदेश को मंज़ूरी नहीं मान सकता, इसलिए अभी कुछ नहीं बदला है।",
+    "I've forgotten this: {*}.": "मैंने यह भुला दिया है: {}।",
+    "More than one thing fits that. Delete the one you mean under Memory, on the Money AI Team page.": "इससे एक से ज़्यादा बातें मिलती हैं। जो हटानी है उसे Money AI Team पेज पर मेमोरी में जाकर हटाएँ।",
+    "I'm not remembering anything like that. Ask: what do you remember about me?": "मुझे ऐसा कुछ याद नहीं है। पूछें: what do you remember about me?",
+    "I can't do anything at your bank. Use your bank's own app, branch or the number on the back of your card. To stop tracking an account here, open Accounts.": "मैं आपके बैंक में कुछ नहीं कर सकता। अपने बैंक का ऐप, शाखा या कार्ड के पीछे लिखा नंबर इस्तेमाल करें। यहाँ किसी खाते का हिसाब रखना बंद करने के लिए खाते खोलें।",
+    "You can delete your Cashlume account yourself on the Account page. Download your data first, because it can't be undone. I can't do it for you, and I can't do anything at your bank.": "आप अपना Cashlume खाता खाता पेज पर खुद हटा सकते हैं। पहले अपना डेटा डाउनलोड कर लें, क्योंकि इसे वापस नहीं लाया जा सकता। मैं यह आपके लिए नहीं कर सकता, और आपके बैंक में भी कुछ नहीं कर सकता।",
+    "Tell me a new amount, date or salary, and I'll work the plan out again. For example: 30000 a month.": "नई रकम, तारीख या वेतन बताएँ, और मैं योजना फिर से बनाऊँगा। जैसे: 30000 a month.",
+    "I need one full month of income and spending logged to plan this. Or tell me the goal, such as: I want to save ₹50,000 in 6 months.": "यह योजना बनाने के लिए मुझे पूरे एक महीने की आय और खर्च दर्ज चाहिए। या लक्ष्य बताएँ, जैसे: I want to save ₹50,000 in 6 months.",
+    "Save {} a month for {} months, and you'd have about {}. Move it on the day your money comes in.": "{2} महीने तक हर महीने {1} बचाएँ, तो आपके पास लगभग {3} होंगे। पैसे आने वाले दिन ही इसे अलग रख दें।",
+    "You could keep up to about {} a month. I left a fifth of that free for surprises.": "आप हर महीने लगभग {} तक बचा सकते हैं। अचानक के खर्च के लिए मैंने उसका पाँचवाँ हिस्सा खाली छोड़ा है।",
+    "Money AI Team can set this up for you to approve.": "Money AI Team इसे आपकी मंज़ूरी के लिए तैयार कर सकती है।",
+    "This plan": "यह योजना",
+    "Still free": "अब भी खाली",
+    "Your biggest was {*}: {} on {}.": "आपका सबसे बड़ा खर्च {} था: {2} को {1}।"
 };

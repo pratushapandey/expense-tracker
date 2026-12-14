@@ -19,9 +19,10 @@ question → check → route → agents, one after another → answer
 ```
 
 1. **Check** (`ai/security/guard.py`): fixed patterns refuse payments, secrets, other people's data, code and deletion before any model is involved.
-2. **Route** (`ai/orchestration/router.py`): patterns choose the agents. A model is asked only if none match.
-3. **Work** (`ai/agents/`): agents return findings marked as record, estimate, prediction, suggestion or note. Every figure comes from Cashlume's own functions.
-4. **Answer**: English questions about someone's records always get fixed wording, because a model can use the right numbers in a wrong sentence. A model words general answers ("What is SIP?") and answers in other languages. If its reply has a number that isn't in them, a link, a secret or a claim to have done something, the fixed wording is shown instead.
+2. **Understand** (`ai/orchestration/understand.py`): a follow-up is filled in from the question before it, and a question in another language is put into English by `AI_TRANSLATE_MODEL`. Only choosing and looking up use the result. The person's own words are kept, and answered in their language. A translation that changes a number is thrown away, and the translated question goes through the same refusals. Claude is never asked to do this, because it costs money.
+3. **Route** (`ai/orchestration/router.py`): patterns choose the agents. A model is asked only if none match.
+4. **Work** (`ai/agents/`): agents return findings marked as record, estimate, prediction, suggestion or note. Every figure comes from Cashlume's own functions.
+5. **Answer**: English questions about someone's records always get fixed wording, because a model can use the right numbers in a wrong sentence. A model words general answers ("What is SIP?") and answers in other languages. If its reply has a number that isn't in them, a link, a secret or a claim to have done something, the fixed wording is shown instead.
 
 `ai/orchestration/graph.py` is the LangGraph workflow. Progress is saved after each step in `cashlume-ai-progress.db`, so **Try again** continues from the last finished step. It's deleted when the task ends.
 
@@ -34,6 +35,7 @@ question → check → route → agents, one after another → answer
 | Documents | `agents/document.py` | Statements and receipts |
 | Automation | `agents/automation.py` | Prepares one change for approval |
 | Reporting | `agents/reporting.py` | A period in numbers, with a chart |
+| Research | `agents/research.py` | Wikipedia, Wikivoyage, weather and exchange rates. Can't read records |
 | Planner | `agents/planner.py`, `agents/trip.py` | Money AI Team's conversation: goals, itineraries and any other question. Uses the other agents, and has no tools of its own |
 | Security | `agents/security.py` | Checks a model's wording. Has no tools, and is never the only check |
 
@@ -65,7 +67,7 @@ All tool calls go through `ai/tools/registry.py`. The lists are in `ai/security/
 | Risk | Examples | What happens |
 |---|---|---|
 | Low | Reading, forecasts, reports | Runs |
-| Medium | `create_bill_reminder`, `turn_on_bill_reminders`, `update_budget`, `set_category_limit`, `create_savings_goal`, `move_goal_date`, `add_expense`, `create_user_notification` | Waits for approval |
+| Medium | `create_bill_reminder`, `turn_on_bill_reminders`, `update_budget`, `set_category_limit`, `create_savings_goal`, `move_goal_date`, `add_expense`, `create_user_notification`, `switch_on_autopilot` | Waits for approval |
 | High | Deleting, bulk changes, email or phone changes | Refused. No such tool exists |
 | Prohibited | Payments, OTPs, PINs, passwords, secrets, SQL, Python | Refused and logged. No such tool exists |
 
@@ -76,7 +78,7 @@ All tool calls go through `ai/tools/registry.py`. The lists are in `ai/security/
 ## Memory
 
 - **Short-term:** the last six messages of a conversation.
-- **Long-term:** only what the person asks it to remember (`ai_memories`), up to 100 items. Found by meaning with an embedding model, or by shared words without one. Memories are never counted as records.
+- **Long-term:** only what the person asks it to remember (`ai_memories`), up to 100 items. "Forget about …" deletes one when exactly one fits.  Found by meaning with an embedding model, or by shared words without one. Memories are never counted as records.
 - Passwords, PINs, OTPs and card numbers that the patterns recognise aren't stored. Patterns can miss unusual wording.
 
 ## Knowledge base (RAG)
@@ -102,22 +104,25 @@ When a goal doesn't fit, `ways_to` in `agents/planner.py` works out what does: a
 
 ## Tables
 
-Added by `init_db()` with `CREATE TABLE IF NOT EXISTS`, so existing data isn't touched: `ai_threads`, `ai_messages`, `ai_tasks`, `ai_memories`, `ai_approvals`, `ai_tool_calls`, `ai_events`, `ai_notifications`, `ai_automations`, `ai_knowledge`. All but `ai_knowledge`, which holds general passages, belong to a user and are deleted with the account. Unused conversations go after `AI_KEEP_DAYS`, logs after 180 days.
+Added by `init_db()` with `CREATE TABLE IF NOT EXISTS`, so existing data isn't touched: `ai_threads`, `ai_messages`, `ai_tasks`, `ai_memories`, `ai_approvals`, `ai_tool_calls`, `ai_events`, `ai_notifications`, `ai_automations`, `ai_knowledge`, `ai_ratings`, `ai_documents`, `ai_document_parts`. `learned_categories` belongs to Smart categories. All but `ai_knowledge`, which holds general passages, belong to a user and are deleted with the account. Unused conversations go after `AI_KEEP_DAYS`, logs after 180 days.
 
 ## API
 
-All under `/api/v1/ai`, as JSON. Each needs the session cookie, and the person's agreement (except `/status`). Anything but GET needs the CSRF token in `X-CSRF-Token`. Errors look like `{"error": "..."}`.
+All under `/api/v1/ai`, as JSON. Each needs the session cookie and the person's agreement, except `/status`, `/guide` and `/speech`, which visitors can use too. Anything but GET needs the CSRF token in `X-CSRF-Token`. Errors look like `{"error": "..."}`.
 
 | Method and path | Does |
 |---|---|
 | GET `/status` | Is a model running, and where |
 | POST `/chat` `{message, thread_id?, agent?}` | Starts a task: `202 {task, thread}` |
-| POST `/documents` (form: `file`, `thread_id?`, `password?`) | Reads a statement or receipt |
+| POST `/documents` (form: `file`, `thread_id?`, `password?`) | Reads a statement, receipt, agreement or policy |
 | GET `/threads`, GET or DELETE `/threads/{id}` | Conversations |
 | GET or POST `/memories`, DELETE `/memories/{id}` | Memory |
 | GET `/tasks`, `/tasks/{id}`, POST `/tasks/{id}/retry` | Progress |
 | GET `/approvals`, POST `/approvals/{id}/approve` or `/reject` | Changes |
 | GET `/notifications`, POST `/notifications/seen` | Daily check and reminders |
+| POST `/messages/{id}/rating` | 👍 or 👎 |
+| POST `/speech` (a WAV file) | Speech to text. Nothing is saved |
+| POST `/guide` `{message}` | How Cashlume works, for visitors |
 | GET `/audit` | The person's own log |
 
 Codes: 400 bad input or token, 401 not signed in, 403 not agreed, frozen or no phone number, 404 not found or someone else's, 409 already handled or busy, 413 too large, 422 unreadable, 429 too many, 503 no model for photos.
@@ -127,7 +132,7 @@ Codes: 400 bad input or token, 401 not signed in, 403 not agreed, frozen or no p
 Nothing here is needed for the assistant to work. Without a model it uses fixed English wording and can't read photos.
 
 1. Install Ollama from ollama.com.
-2. `ollama pull gemma3:4b` (about 3.4 GB). It answers questions and reads receipt photos. For memory by meaning: `ollama pull nomic-embed-text` (0.3 GB).
+2. `ollama pull gemma3:4b` (about 3.4 GB). It answers questions and reads receipt photos. For memory by meaning: `ollama pull nomic-embed-text` (0.3 GB). For questions in other languages: `ollama pull translategemma:4b` (about 3.3 GB).
 3. `flask --app app ai-status` shows whether it's found.
 
 Compare models with `flask --app app ai-benchmark gemma3:4b qwen3:4b-instruct`. It scores routing, valid JSON, usable wording and speed on made-up figures. On a 16 GB M4 Mac in December 2026, `gemma3:4b` scored 5/6, 6/6 and 5/6 at 1.6 s each, and `qwen3:4b-instruct` scored 6/6, 6/6 and 4/6 at 1.1 s. Gemma was chosen for its better Hindi and Bengali, and because it reads photos.
@@ -156,7 +161,7 @@ Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`, then restart. Cla
 | Decision | Why |
 |---|---|
 | SQLite stays | Fits one server, and moving would risk existing data. Move to PostgreSQL when you need several servers |
-| Vectors are compared in Python, not pgvector | At most 100 short memories per person |
+| Vectors are compared in Python, not pgvector | At most 100 short memories per person, and the parts of the one document attached to a chat |
 | Two background threads, not Celery and Redis | One server. `start()` in `ai/services/chat.py` is the only place to change |
 | Patterns before models | Faster, testable, and works with no model |
 | Agents run one at a time | One local model answers one request at a time anyway |
@@ -166,11 +171,11 @@ Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`, then restart. Cla
 ## Limits
 
 - General answers come from a small model (4 billion parameters). It can state wrong facts confidently, such as places that don't exist or old rules. They're labelled as general information. A bigger model, such as `gemma3:12b`, makes fewer mistakes but is slower and needs about 8 GB of memory.
-- It has no internet access, so it doesn't know live fares, prices, news or rates.
+- It can look up Wikipedia, Wikivoyage, the weather and daily exchange rates, but not live fares, shop prices, share prices or news.
 - Ready-made itineraries are written in English.
 
-- The fixed wording and patterns are English. Hindi or Bengali questions need a model.
-- Follow-up questions such as "and last month?" need a model to be understood well.
+- The fixed wording and patterns are English. Questions in other languages need a model, and take about 4 to 12 seconds. Without one, the assistant shows what it can do instead.
+- Follow-ups about spending and income ("and on travel?", "and last month?", "why?") are filled in by fixed rules. Others depend on the model.
 - If the server restarts during a question, it shows as interrupted after 10 minutes and can be tried again.
 - Refusal patterns lean towards refusing, so a harmless question that starts with "Pay" may be turned down.
 - A statement is checked in the chat, but saved through Import a statement.
@@ -178,7 +183,7 @@ Set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` in `.env`, then restart. Cla
 
 ## Tests
 
-`pytest` runs everything. `tests/test_ai.py` covers the assistant with stand-in models: access, other people's data, permissions, approvals, refusals, hidden instructions, routing, failure and recovery, memory and deletion.
+`pytest` runs everything. `tests/test_ai_understanding.py` covers follow-ups and other languages. `tests/test_ai.py` covers the assistant with stand-in models: access, other people's data, permissions, approvals, refusals, hidden instructions, routing, failure and recovery, memory and deletion.
 
 ## Voice, ratings, documents and the two new pages
 

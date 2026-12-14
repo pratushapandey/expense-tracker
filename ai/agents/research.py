@@ -41,7 +41,7 @@ def asks(question):
 def direct(question, task):
     """Findings for the weather or an exchange rate, or None."""
     job, text = Job("research", "", task), question.strip()
-    if found := re.search(r"\b(?:weather|temperature|raining|rain|forecast)\b.*?\b(?:in|at|for|of) ([a-z][a-z .'-]{1,40}?)(?: (?:today|tomorrow|now|right now|this week|this weekend|like)\b.*)?\W*$", text, re.I):
+    if found := re.search(r"\b(?:weather|temperature|raining|rain|forecast)\b.*?\b(?:in|at|for|of) (?:(?:today|tomorrow|now) (?:in|at|for) )?([a-z][a-z .'-]{1,40}?)(?: (?:today|tomorrow|now|right now|this week|this weekend|like)\b.*)?\W*$", text, re.I):
         if not re.search(r"\b(?:spend\w*|money|month|balance|expenses?|season)\b", text, re.I):
             return tried(lambda: weather(job, found[1].strip()))
     codes = "|".join([*CURRENCY, "usd", "eur", "gbp", "aud", "cad", "sgd", "jpy", "chf", "cny", "hkd", "nzd", "thb", "myr", "idr", "krw", "zar"])

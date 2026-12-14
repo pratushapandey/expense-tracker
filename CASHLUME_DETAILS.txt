@@ -481,7 +481,7 @@ Run these from the project folder.
 ------------------------------------------------------------------------------
 15. TESTING
 ------------------------------------------------------------------------------
-  - 416 automatic tests, all passing on 14 December 2026.
+  - 444 automatic tests, all passing on 14 December 2026.
   - The main pages were checked in Chrome at computer and phone sizes, in all
     three languages.
   - Both chats were tried with a real model (gemma3:4b) on this computer.

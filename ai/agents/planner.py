@@ -35,7 +35,8 @@ ONE_CHANGE = re.compile(r"^\W*(?:add|create|set|start|log|record|remind|turn|swi
 NO = re.compile(r"^\W*(?:no+|nope|none|nothing|zero|0|not yet|nahi|नहीं|না)\b", re.I)
 SKIP = re.compile(r"\b(?:skip|not sure|don'?t know|no idea|any ?time|no date|flexible|no hurry|whenever|you (?:decide|choose))\b", re.I)
 THANKS = re.compile(r"^\W*(?:ok(?:ay)?|thanks?(?: you)?|great|cool|nice|good|perfect|done|hi|hello|hey)\b[\w ]{0,15}\W*$", re.I)
-GO_AHEAD = re.compile(r"^\W*(?:yes|yeah|sure|go ahead|do it|approved?|confirm|proceed)\b[\w ,]{0,25}\W*$", re.I)
+GO_AHEAD = re.compile(r"^\W*(?:yes|yeah|sure|go ahead|do it|approved?|confirm|proceed)\b(?:[ ,]+(?:yes|i|we|approved?|confirm|it|that|this|them|all|please|with|the|plan|now|go|ahead|do|for|me|ok|okay))*\W*$", re.I)
+EASIER = re.compile(r"^\W*(?:(?:can|could|you|please|do|make|it|this|that|the|plan|a|bit|something|much|is|there)\W+)*(?:cheaper|less|lower|smaller|easier)(?: (?:one|plan|way|please|amount|version))*\W*$", re.I)
 HELP = "Tell me what you want to do with your money, in your own words. I can plan saving up, buying something, a trip, spending less, clearing a loan, sorting out bills or setting a budget."
 
 # What to ask when something is missing. (question, quick answers)
@@ -423,6 +424,8 @@ def talk(job, known, asked=None):
         return [finding("note", known["why"]), *again]
     if GO_AHEAD.search(job.question) and known.get("plan") and not asked:
         return [finding("note", "To go ahead, press Do all or Approve under the plan. I can't take a message as approval, so nobody can approve by accident.")]
+    if known.get("plan") and not known.get("route") and EASIER.search(job.question) and not re.search(r"\d", job.question):
+        return [finding("note", "Tell me a new amount, date or salary, and I'll work the plan out again. For example: 30000 a month."), *again]
     if THANKS.search(job.question):
         return again or [finding("note", "Happy to help. Ask me anything about this plan, change it, or tell me another goal." if known.get("plan") else HELP)]
     figures = "\n".join(filter(None, [f"Goal: {known['kind']} {known.get('name') or ''}" if known.get("kind") else "No goal yet.", known.get("route"), known.get("plan"),
@@ -448,7 +451,10 @@ def talk(job, known, asked=None):
     # A sentence with an amount of money nobody gave is left out. The rest can still help.
     money = lambda text: {found[1].replace(",", "").rstrip(".") for found in re.finditer(r"(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d+)?)", text, re.I)}
     mine = bool(known.get("kind")) or theirs
-    made_up = lambda text: ({n for n in security.numbers(text) if len(n.split(".")[0]) > 2 and not re.fullmatch(r"20\d\d", n)} if mine else money(text)) - security.numbers(said)
+    # "You'd have ₹2,000 a day" may not borrow its figure from a general passage, such as the cost of a trip.
+    own = security.numbers("\n".join([figures, *memories, job.question, *(turn["content"] for turn in job.history)]))
+    borrowed = lambda text: money(text) - own if mine and ABOUT_THEM.search(text) else set()
+    made_up = lambda text: ({n for n in security.numbers(text) if len(n.split(".")[0]) > 2 and not re.fullmatch(r"20\d\d", n)} if mine else money(text)) - security.numbers(said) | borrowed(text)
     if not theirs and not known.get("kind"):
         reply = re.sub(r"[^.!?\n]*\b(?:your (?:Cashlume )?(?:records|current spending)|Cashlume (?:records|app) shows?|currently,? you)\b[^.!?\n]*[.!?]?", "", reply or "", flags=re.I)  # it hasn't seen any
     lines = [line.rstrip() if not made_up(line) else " ".join(part for part in re.split(r"(?<=[.!?।])[ \t]+", line) if not made_up(part)).strip()
@@ -469,6 +475,7 @@ def talk(job, known, asked=None):
     return [finding("note", reply, worded=True), source(used) if used else finding("note", "This is general information from an AI model. Check anything important."), *again]
 
 
+ABOUT_THEM = re.compile(r"\byou(?:'d|’d|'ll|’ll| would| will| could| currently| now)? (?:have|spend|earn|save|keep|owe)\b|\byour (?:spending|income|salary|balance|savings|budget)\b", re.I)
 PERSONAL = re.compile(r"\b(?:my|mine|i|i'm|me|myself|we|our)\b|मेर[ेाी]|मैं|मुझे|আমার|আমি|আমাকে", re.I)
 
 

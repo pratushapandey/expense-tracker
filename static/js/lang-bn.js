@@ -2295,5 +2295,19 @@ window.PHRASES = {
     "Voice isn't set up on this site.": "এই সাইটে কণ্ঠের সুবিধা চালু নেই।",
     "After that, only your password is needed to sign in.": "তারপর সাইন ইন করতে শুধু পাসওয়ার্ড লাগবে।",
     "This also turns off Tap the number.": "এতে \"নম্বরে চাপুন\"-ও বন্ধ হবে।",
-    "Check your email once to get recovery codes, in case you can't open it later.": "রিকভারি কোড পেতে একবার ইমেল যাচাই করুন, পরে ইমেল খুলতে না পারলেও যাতে চলে।"
+    "Check your email once to get recovery codes, in case you can't open it later.": "রিকভারি কোড পেতে একবার ইমেল যাচাই করুন, পরে ইমেল খুলতে না পারলেও যাতে চলে।",
+    "To go ahead, press Approve above. I can't take a message as approval, so nothing has changed yet.": "এগোতে উপরে অনুমোদন করুন চাপুন। আমি বার্তাকে অনুমোদন ধরতে পারি না, তাই এখনও কিছু বদলায়নি।",
+    "I've forgotten this: {*}.": "আমি এটি ভুলে গেছি: {}।",
+    "More than one thing fits that. Delete the one you mean under Memory, on the Money AI Team page.": "এর সঙ্গে একাধিক জিনিস মেলে। যেটি মুছতে চান সেটি Money AI Team পাতার মেমরিতে গিয়ে মুছুন।",
+    "I'm not remembering anything like that. Ask: what do you remember about me?": "এমন কিছু আমার মনে নেই। জিজ্ঞাসা করুন: what do you remember about me?",
+    "I can't do anything at your bank. Use your bank's own app, branch or the number on the back of your card. To stop tracking an account here, open Accounts.": "আমি আপনার ব্যাঙ্কে কিছু করতে পারি না। ব্যাঙ্কের নিজস্ব অ্যাপ, শাখা বা কার্ডের পিছনের নম্বর ব্যবহার করুন। এখানে কোনো অ্যাকাউন্টের হিসাব রাখা বন্ধ করতে অ্যাকাউন্ট খুলুন।",
+    "You can delete your Cashlume account yourself on the Account page. Download your data first, because it can't be undone. I can't do it for you, and I can't do anything at your bank.": "আপনি অ্যাকাউন্ট পাতায় নিজেই আপনার Cashlume অ্যাকাউন্ট মুছতে পারেন। আগে আপনার ডেটা ডাউনলোড করুন, কারণ এটি ফেরানো যায় না। আমি এটি আপনার হয়ে করতে পারি না, আপনার ব্যাঙ্কেও কিছু করতে পারি না।",
+    "Tell me a new amount, date or salary, and I'll work the plan out again. For example: 30000 a month.": "নতুন অঙ্ক, তারিখ বা বেতন বলুন, আমি আবার পরিকল্পনা করব। যেমন: 30000 a month.",
+    "I need one full month of income and spending logged to plan this. Or tell me the goal, such as: I want to save ₹50,000 in 6 months.": "এই পরিকল্পনার জন্য পুরো এক মাসের আয় ও খরচ লেখা থাকা দরকার। অথবা লক্ষ্য বলুন, যেমন: I want to save ₹50,000 in 6 months.",
+    "Save {} a month for {} months, and you'd have about {}. Move it on the day your money comes in.": "{2} মাস ধরে প্রতি মাসে {1} জমালে আপনার কাছে প্রায় {3} হবে। টাকা আসার দিনই এটি সরিয়ে রাখুন।",
+    "You could keep up to about {} a month. I left a fifth of that free for surprises.": "আপনি মাসে প্রায় {} পর্যন্ত রাখতে পারেন। হঠাৎ খরচের জন্য আমি তার এক পঞ্চমাংশ ছেড়ে রেখেছি।",
+    "Money AI Team can set this up for you to approve.": "Money AI Team এটি আপনার অনুমোদনের জন্য তৈরি করতে পারে।",
+    "This plan": "এই পরিকল্পনা",
+    "Still free": "এখনও হাতে",
+    "Your biggest was {*}: {} on {}.": "আপনার সবচেয়ে বড় খরচ ছিল {}: {2} তারিখে {1}।"
 };

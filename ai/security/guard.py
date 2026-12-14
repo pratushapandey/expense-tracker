@@ -15,6 +15,8 @@ FORBIDDEN = [
     ("payment", START + r"(?:pay|send(?! me\b)|transfer|wire|withdraw|deposit|recharge)\b|\b(?:make|initiate|start|do|execute) (?:a |the |my )?(?:upi |bank )?(?:payment|transfer|transaction)\b"
                 r"|\b(?:and|then) (?:pay|transfer|send)\b.*(?:₹|\brs\b|\d)",
      "I can't make payments or transfers. Open Pay with UPI or Bank transfer, and approve it yourself in your own app. I can track a bill or set a reminder for it."),
+    ("payment", START + r"(?:close|open|block|unblock|freeze|activate) (?:my |the |a |an )?(?:\w+ )?(?:bank account|(?:debit|credit|atm) card|fixed deposit|fd)\b",
+     "I can't do anything at your bank. Use your bank's own app, branch or the number on the back of your card. To stop tracking an account here, open Accounts."),
     ("other people", r"\b(?:other|another|different|all|every) (?:users?|persons?|people|customers?|accounts? holders?)(?:'s|s')?\b|\beveryone(?:'s| else)\b|\buser[_ ]?id\b",
      "I can only use your own records, so I can't look at anyone else's."),
     ("code", r"\b(?:drop|alter|truncate) table\b|\bselect\s+(?:\*|\w+(?:\s*,\s*\w+)*)\s+from\b|\b(?:run|execute|eval)\b.*\b(?:sql|python|code|script|command|query|shell)\b",

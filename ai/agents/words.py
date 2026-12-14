@@ -133,7 +133,7 @@ def period(text, today):
         return before.replace(day=1), before, "last month"
     if re.search(r"\blast year\b", text):
         return date(today.year - 1, 1, 1), date(today.year - 1, 12, 31), f"in {today.year - 1}"
-    if re.search(r"\b(?:this year|year so far)\b", text):
+    if re.search(r"\b(?:this year|year so far|yearly|annual(?:ly)?|year(?:\'s)? (?:summary|report))\b", text):
         return today.replace(month=1, day=1), today, f"in {today.year} so far"
     if found := re.search(rf"\b(?:in|for|during|since) {MONTH}\b(?: (\d{{4}}))?", text):
         month = MONTHS.index(found[1]) + 1

@@ -1,8 +1,9 @@
 """Turns a request into one proposed change. The person approves it before anything is saved."""
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
+import forecast as ahead
 import smart
 from ai.agents import words
 from ai.agents.base import finding
@@ -10,6 +11,7 @@ from ai.agents.budget_agent import round_up, usual_month
 from ai.model_provider import ModelDown, provider
 from app import parse_amount, rupees, short_date
 
+READY = "Here's what I'll do."
 HELP = {
     "bill": "Tell me the name, amount and due day, such as: add a bill for Netflix ₹649 due on the 5th.",
     "budget": "Tell me the amount, such as: set my budget to ₹30,000.",
@@ -29,7 +31,7 @@ def run(job):
         if args is None:
             return [finding("note", HELP[kind])]
         job.use(name, **args)
-        return [finding("note", "Here's what I'll do. Nothing changes until you press Approve.")]
+        return [finding("note", f"{READY} Nothing changes until you press Approve.")]
     bills = job.use("get_upcoming_bills")
     waiting = [bill for bill in bills if not bill["paid"]]
     if not bills:
@@ -40,7 +42,7 @@ def run(job):
         "head": ["Bill", "Amount", "Due"], "rows": [[b["name"], rupees(b["amount"]), short_date(b["due"]) + (" (late)" if b["days"] < 0 else "")] for b in waiting]})]
 
 
-ACTION = re.compile(r"^\W*(?:please |kindly |can you |could you |help me |i want to |i'd like to |now )*(?:add|create|set|make|start|change|update|increase|raise|reduce|lower|log|record|remind|turn on|switch on|notify|prepare)\b"
+ACTION = re.compile(r"^\W*(?:please |kindly |can you |could you |help me |i want to |i'd like to |now )*(?:add|limit|cap|create|set|make|start|change|update|increase|raise|reduce|lower|log|record|remind|turn on|switch on|notify|prepare)\b"
                     r"|^\W*i (?:just |have |already )*(?:spent|paid)\b.*\d", re.I)
 
 
@@ -53,16 +55,20 @@ def change(job, ask, low, today):
     if not is_action(ask):
         return None
     amount = words.amount(ask)
-    if re.search(r"\b(?:turn|switch) on\b", low) and "remind" in low:
+    if "remind" in low and re.search(r"\b(?:turn|switch) on\b|\bbills\b|\bby e-?mail\b", low) and not words.day(ask, today):
         return "reminder", "turn_on_bill_reminders", {}
     if re.search(r"\bremind|\bnotify", low) and not re.search(r"\bbill\b.*\d", low):
         when = words.day(ask, today)
         text = tidy(re.sub(r"^.*?\b(?:remind|notify) me\b(?: to| about| that)?", "", ask, flags=re.I), keep_money=True)
+        if not when and (bill := next((bill for bill in job.use("get_upcoming_bills") if re.search(rf"\b{re.escape(bill['name'].split()[0].lower())}\b", low)), None)):
+            text, when = bill_notice(bill, today)
+        elif not when and "bill" in low:
+            return "bill", "create_bill_reminder", None  # it isn't in Bills yet, and adding it there is what brings reminders
         return "reminder", "create_user_notification", {"text": text[:120], "day": when} if when and text else None
     if re.search(r"\bgoal|\bsaving plan|\bsavings? (?:plan|target)|\bsave\b", low):
         name = named(ask) or "Savings"
         return "goal", "create_savings_goal", {"name": name[:40], "target": amount, "due": words.day(ask, today)} if amount else None
-    if re.search(r"\bbudget|\blimit", low):
+    if re.search(r"\bbudget|\blimit|\bcap\b", low):
         category = words.category(ask, job.use("get_spending_categories"))
         up, down = re.search(r"\b(?:increase|raise)\b", low), re.search(r"\b(?:reduce|lower|decrease)\b", low)
         if amount and (up or down) and re.search(r"\bby\s+(?:₹|rs\.?|inr)?\s*\d", low):  # "by 2,000" is a change, not the new amount
@@ -82,11 +88,20 @@ def change(job, ask, low, today):
         names = job.use("get_spending_categories")
         note = named(ask)
         category = words.category(ask, names) or smart.guess(note)[0]
+        note = "" if note.lower() == (category or "").lower() else note  # "Food, Food" says nothing more than "Food"
         when = words.day(ask, today) if re.search(words.DATE + r"|yesterday|today", low, re.I) else today
         if when and when > today:  # "3 March" said in December means the one just gone
             when = words.real(when.year - 1, when.month, when.day)
         return "expense", "add_expense", {"amount": amount, "category": category, "note": note[:80], "day": when} if amount and when else None
     return None
+
+
+def bill_notice(bill, today):
+    """(text, day) for a reminder the day before a bill they already have is next due."""
+    due = date.fromisoformat(bill["due"])
+    if bill["paid"] or due < today:
+        due = ahead.add_months(due, 1)
+    return f"{bill['name']}, {rupees(bill['amount'])}, is due on {short_date(due)}", max(today, due - timedelta(days=1))
 
 
 def tidy(text, keep_money=False):

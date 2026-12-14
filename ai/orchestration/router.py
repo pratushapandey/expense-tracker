@@ -2,7 +2,7 @@
 
 import re
 
-from ai.agents import automation, research
+from ai.agents import automation, research, words
 from ai import knowledge
 from ai.model_provider import ModelDown, provider
 from app import categories
@@ -74,6 +74,10 @@ def matched(question):
     # A report already lists the spending, and receipts are about files.
     if "reporting" in found and "finance" in found and not re.search(r"unusual|health|net worth|subscription|account", question, re.I):
         found.remove("finance")
+    if found == ["finance", "forecast"] and re.search(r"\b(?:will|going to|could)\b", question, re.I):
+        found = ["forecast"]  # "What will I spend next month?" isn't about what was spent
+    if found == ["budget"] and re.search(r"\b(?:used?|left|over)\b", question, re.I) and words.category(question, categories()):
+        found = ["finance", "budget"]
     if "document" in found and "finance" in found:
         found.remove("finance")
     return found
