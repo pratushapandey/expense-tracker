@@ -28,7 +28,7 @@ MODEL, URL, AT_ONCE, LINES = "translategemma:4b", f"http://127.0.0.1:{PORT}/api/
 # code: (English name, alphabets its letters may come from). Latin is always allowed, for names such as UPI and Cashlume.
 LANGUAGES = {
     "ta": ("Tamil", "TAMIL"), "te": ("Telugu", "TELUGU"), "mr": ("Marathi", "DEVANAGARI"), "gu": ("Gujarati", "GUJARATI"), "kn": ("Kannada", "KANNADA"),
-    "ml": ("Malayalam", "MALAYALAM"), "pa": ("Punjabi", "GURMUKHI"), "ur": ("Urdu", "ARABIC"),
+    "ml": ("Malayalam", "MALAYALAM"), "ur": ("Urdu", "ARABIC"),
     "es": ("Spanish", "LATIN"), "fr": ("French", "LATIN"), "ar": ("Arabic", "ARABIC"), "de": ("German", "LATIN"), "pt": ("Portuguese", "LATIN"), "ru": ("Russian", "CYRILLIC"),
     "zh": ("Simplified Chinese", "CJK"), "ja": ("Japanese", "CJK HIRAGANA KATAKANA KATAKANA-HIRAGANA"), "ko": ("Korean", "HANGUL"), "id": ("Indonesian", "LATIN"),
     "it": ("Italian", "LATIN"), "tr": ("Turkish", "LATIN"), "vi": ("Vietnamese", "LATIN"), "th": ("Thai", "THAI"), "fa": ("Persian", "ARABIC"), "nl": ("Dutch", "LATIN"),

@@ -256,8 +256,8 @@ The Language menu at the top lists every finished language.
   - Tamil, Telugu, Marathi, Gujarati, Kannada and Malayalam were translated by
     an AI model on this computer (tools/translate.py), and the menu says so.
     Some phrases in them still show in English.
-  - Punjabi is being added, and is the last one planned for now. A language
-    joins the menu when it's finished. tools/translate.py can make others.
+  - A language joins the menu when it's finished. tools/translate.py can make
+    others.
 
 The Features menu follows each language's own alphabetical order.
 
